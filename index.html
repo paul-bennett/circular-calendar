@@ -133,13 +133,7 @@
     }
 
     #calendar-title-input {
-      width: 170px;
-    }
-
-    #calendar-year-input {
-      width: 68px;
-      text-align: center;
-      font-variant-numeric: tabular-nums;
+      width: 190px;
     }
 
     .topbar-actions {
@@ -247,7 +241,7 @@
     }
 
     .svg-frame {
-      flex: 1;
+      flex: 1 1 auto;
       min-height: 0;
       width: 100%;
       display: flex;
@@ -257,10 +251,9 @@
     }
 
     #calendar-svg {
-      width: 100%;
-      height: 100%;
-      max-width: min(760px, calc(100vh - 150px));
-      max-height: min(760px, calc(100vh - 150px));
+      width: min(100%, 740px, max(320px, calc(100vh - 155px)));
+      aspect-ratio: 1 / 1;
+      height: auto;
       display: block;
       user-select: none;
       overflow: visible;
@@ -971,8 +964,9 @@
       }
 
       #calendar-svg {
-        max-width: min(640px, 94vw);
-        max-height: min(640px, 94vw);
+        width: min(100%, 620px);
+        max-width: 94vw;
+        height: auto;
       }
 
       .sidebar {
@@ -998,7 +992,7 @@
       }
 
       #calendar-title-input {
-        width: 135px;
+        width: 150px;
       }
     }
   </style>
@@ -1020,8 +1014,6 @@
           <div class="calendar-meta-inputs">
             <label for="calendar-title-input" class="sr-only">Calendar Title</label>
             <input id="calendar-title-input" class="inline-meta-input" type="text" maxlength="40" placeholder="Calendar title" title="Edit calendar title" />
-            <label for="calendar-year-input" class="sr-only">Calendar Year</label>
-            <input id="calendar-year-input" class="inline-meta-input" type="text" maxlength="10" placeholder="2026" title="Edit calendar year" />
           </div>
         </div>
       </div>
@@ -1279,8 +1271,7 @@
       function createDefaultState() {
         return {
           version: 1,
-          title: "Annual Roadmap",
-          year: "2026",
+          title: "Annual Calendar",
           categories: [
             { id: "cat-product", name: "Product", color: "#25637A" },
             { id: "cat-engineering", name: "Engineering", color: "#3B7A57" },
@@ -1314,7 +1305,7 @@
               categoryId: "cat-company",
               startWeek: 1,  // Jan W2
               endWeek: 1,
-              notes: "Company-wide alignment and 2026 OKRs."
+              notes: "Company-wide alignment and annual OKRs."
             },
             {
               id: "ms-2",
@@ -1444,7 +1435,6 @@
          ====================================================================== */
       const els = {
         calendarTitleInput: document.getElementById("calendar-title-input"),
-        calendarYearInput: document.getElementById("calendar-year-input"),
         loadJsonBtn: document.getElementById("load-json-btn"),
         saveJsonBtn: document.getElementById("save-json-btn"),
         jsonFileInput: document.getElementById("json-file-input"),
@@ -1668,8 +1658,7 @@
 
         return {
           version: 1,
-          title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, 40) : "Annual Roadmap",
-          year: typeof raw.year === "string" || typeof raw.year === "number" ? String(raw.year).trim().slice(0, 10) : String(new Date().getFullYear()),
+          title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, 40) : "Annual Calendar",
           categories,
           items
         };
@@ -1699,7 +1688,6 @@
         const payload = {
           version: 1,
           title: state.title,
-          year: state.year,
           categories: state.categories,
           items: state.items
         };
@@ -1710,8 +1698,7 @@
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-|-$/g, "");
-        const safeYear = (state.year || "").replace(/[^a-z0-9]+/gi, "");
-        const filename = (safeSlug || "circular-calendar") + (safeYear ? "-" + safeYear : "") + ".json";
+        const filename = (safeSlug || "circular-calendar") + ".json";
 
         const a = document.createElement("a");
         a.href = url;
@@ -2366,32 +2353,60 @@
           "stroke-width": 1
         }));
 
-        const yearText = svgEl("text", {
+        const eyebrow = svgEl("text", {
           x: CX,
-          y: CY - 14,
+          y: CY - 30,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: "#8B8579",
+          "font-size": "9.5",
+          "font-weight": "700",
+          "letter-spacing": "0.12em"
+        });
+        eyebrow.textContent = "PERPETUAL YEAR";
+        els.layerCenterHub.appendChild(eyebrow);
+
+        const titleStr = (state.title || "Annual Calendar").trim();
+        const words = titleStr.split(/\s+/);
+        let line1 = titleStr;
+        let line2 = "";
+        if (titleStr.length > 14 && words.length > 1) {
+          const mid = Math.ceil(words.length / 2);
+          line1 = words.slice(0, mid).join(" ");
+          line2 = words.slice(mid).join(" ");
+          if (line1.length > 16) line1 = line1.slice(0, 15) + "…";
+          if (line2.length > 16) line2 = line2.slice(0, 15) + "…";
+        } else if (titleStr.length > 16) {
+          line1 = titleStr.slice(0, 15) + "…";
+        }
+
+        const titleText = svgEl("text", {
+          x: CX,
+          y: line2 ? CY - 8 : CY,
           "text-anchor": "middle",
           "dominant-baseline": "central",
           fill: "#1B1A17",
-          "font-size": "32",
+          "font-size": line2 ? "16" : "18",
           "font-weight": "700",
-          "letter-spacing": "-0.02em"
+          "letter-spacing": "-0.015em"
         });
-        yearText.textContent = state.year || "2026";
-        els.layerCenterHub.appendChild(yearText);
-
-        const titleStr = (state.title || "Circular Calendar").trim();
-        const displayTitle = titleStr.length > 20 ? titleStr.slice(0, 19) + "…" : titleStr;
-        const titleText = svgEl("text", {
-          x: CX,
-          y: CY + 14,
-          "text-anchor": "middle",
-          "dominant-baseline": "central",
-          fill: "#5E5A52",
-          "font-size": "12",
-          "font-weight": "600"
-        });
-        titleText.textContent = displayTitle;
+        titleText.textContent = line1;
         els.layerCenterHub.appendChild(titleText);
+
+        if (line2) {
+          const titleText2 = svgEl("text", {
+            x: CX,
+            y: CY + 12,
+            "text-anchor": "middle",
+            "dominant-baseline": "central",
+            fill: "#1B1A17",
+            "font-size": "16",
+            "font-weight": "700",
+            "letter-spacing": "-0.015em"
+          });
+          titleText2.textContent = line2;
+          els.layerCenterHub.appendChild(titleText2);
+        }
 
         const eventCount = state.items.filter((i) => i.type === "event").length;
         const milestoneCount = state.items.filter((i) => i.type === "milestone").length;
@@ -2400,7 +2415,7 @@
           y: CY + 36,
           "text-anchor": "middle",
           "dominant-baseline": "central",
-          fill: "#8B8579",
+          fill: "#5E5A52",
           "font-size": "10.5",
           "font-weight": "550"
         });
@@ -2747,7 +2762,6 @@
 
       function renderAll() {
         els.calendarTitleInput.value = state.title;
-        els.calendarYearInput.value = state.year;
         populateCategorySelect();
         renderCalendarItems();
         renderLegendPills();
@@ -3082,11 +3096,6 @@
         // Header metadata live editing
         els.calendarTitleInput.addEventListener("input", () => {
           state.title = els.calendarTitleInput.value;
-          saveStateToStorage();
-          renderCenterHub();
-        });
-        els.calendarYearInput.addEventListener("input", () => {
-          state.year = els.calendarYearInput.value;
           saveStateToStorage();
           renderCenterHub();
         });
