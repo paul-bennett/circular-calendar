@@ -260,17 +260,25 @@
     }
 
     /* SVG Interactive Elements */
+    body.is-dragging,
+    body.is-dragging * {
+      cursor: grabbing !important;
+      user-select: none !important;
+    }
+
     .week-wedge {
-      cursor: pointer;
+      cursor: crosshair;
+      touch-action: none;
       transition: fill 0.12s ease;
     }
 
     .week-wedge:hover {
-      fill: rgba(31, 78, 95, 0.08);
+      fill: rgba(31, 78, 95, 0.1);
     }
 
     .cal-item {
-      cursor: pointer;
+      cursor: grab;
+      touch-action: none;
       transition: opacity 0.18s ease, filter 0.18s ease;
     }
 
@@ -288,7 +296,7 @@
 
     .cal-item.active .item-shape,
     .cal-item:hover .item-shape {
-      filter: drop-shadow(0 3px 8px rgba(27, 26, 23, 0.24));
+      filter: drop-shadow(0 4px 10px rgba(27, 26, 23, 0.24));
     }
 
     .cal-item.selected .item-selection-ring,
@@ -306,6 +314,85 @@
       pointer-events: none;
       font-weight: 600;
       letter-spacing: 0.01em;
+    }
+
+    .milestone-label {
+      font-weight: 650;
+      letter-spacing: 0.005em;
+      paint-order: stroke;
+      stroke: rgba(255, 255, 255, 0.94);
+      stroke-width: 3.4px;
+      stroke-linejoin: round;
+    }
+
+    .resize-handle {
+      opacity: 0;
+      cursor: ew-resize;
+      touch-action: none;
+      transition: opacity 0.14s ease, r 0.12s ease;
+    }
+
+    .cal-item:hover .resize-handle,
+    .cal-item.selected .resize-handle,
+    .cal-item.active .resize-handle {
+      opacity: 1;
+    }
+
+    .resize-handle:hover {
+      filter: drop-shadow(0 1px 4px rgba(27, 26, 23, 0.35));
+    }
+
+    .drag-readout {
+      position: fixed;
+      z-index: 75;
+      pointer-events: none;
+      background: var(--accent);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.1s ease, transform 0.1s ease;
+    }
+
+    .drag-readout.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .inline-rename-popover {
+      position: fixed;
+      z-index: 80;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 8px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 240px;
+    }
+
+    .inline-rename-popover.hidden {
+      display: none;
+    }
+
+    .inline-rename-popover input {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      color: var(--text-primary);
+      outline: none;
     }
 
     /* Legend & Filter Bar beneath SVG */
@@ -1044,12 +1131,13 @@
       <!-- Left: Circular SVG Canvas -->
       <section class="stage" aria-label="Circular Calendar Visualization">
         <div class="svg-frame">
-          <svg id="calendar-svg" viewBox="0 0 900 900" role="img" aria-label="Annual circular calendar divided into 12 months and 48 weeks">
+          <svg id="calendar-svg" viewBox="0 0 900 900" role="img" aria-label="Perpetual annual circular calendar divided into 12 months and 48 weeks">
             <defs id="svg-defs"></defs>
             <g id="layer-backdrop"></g>
             <g id="layer-grid"></g>
             <g id="layer-weeks-interactive"></g>
             <g id="layer-items"></g>
+            <g id="layer-interaction-overlay"></g>
             <g id="layer-ring-labels"></g>
             <g id="layer-center-hub"></g>
           </svg>
@@ -1066,7 +1154,7 @@
               <svg width="12" height="12" viewBox="0 0 12 12"><polygon points="6,1 11,6 6,11 1,6" fill="#5e5a52"></polygon></svg>
               Milestone
             </span>
-            <span>Click any week to add</span>
+            <span>Drag to move/resize · Double-click to rename</span>
           </div>
         </div>
       </section>
@@ -1220,6 +1308,17 @@
 
   <!-- Hover Tooltip -->
   <div id="calendar-tooltip" class="calendar-tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <!-- Live Drag Readout Pill -->
+  <div id="drag-readout" class="drag-readout" aria-hidden="true"></div>
+
+  <!-- Inline Quick-Rename Popover (Double-click on SVG item) -->
+  <form id="inline-rename-popover" class="inline-rename-popover hidden" novalidate>
+    <label for="inline-rename-input" class="sr-only">Rename item</label>
+    <input id="inline-rename-input" type="text" maxlength="80" placeholder="Item title" />
+    <button class="btn btn-primary btn-sm" type="submit">OK</button>
+    <button id="inline-rename-cancel" class="btn btn-ghost btn-sm" type="button" aria-label="Cancel rename">✕</button>
+  </form>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -1429,6 +1528,9 @@
       };
 
       let layoutCache = []; // Computed non-overlapping layout items
+      let activeDrag = null;
+      let suppressNextClick = false;
+      let inlineRenameItemId = null;
 
       /* ======================================================================
          DOM References
@@ -1445,10 +1547,15 @@
         layerGrid: document.getElementById("layer-grid"),
         layerWeeksInteractive: document.getElementById("layer-weeks-interactive"),
         layerItems: document.getElementById("layer-items"),
+        layerInteractionOverlay: document.getElementById("layer-interaction-overlay"),
         layerRingLabels: document.getElementById("layer-ring-labels"),
         layerCenterHub: document.getElementById("layer-center-hub"),
         legendPills: document.getElementById("legend-pills"),
         tooltip: document.getElementById("calendar-tooltip"),
+        dragReadout: document.getElementById("drag-readout"),
+        inlineRenamePopover: document.getElementById("inline-rename-popover"),
+        inlineRenameInput: document.getElementById("inline-rename-input"),
+        inlineRenameCancel: document.getElementById("inline-rename-cancel"),
         toast: document.getElementById("toast"),
 
         tabEvents: document.getElementById("tab-events"),
@@ -1830,38 +1937,85 @@
               const gapPx = Math.max(3, Math.min(5, trackStep * 0.16));
               const gapDeg = (gapPx / rMid) * (180 / Math.PI);
 
-              let collisionIntervals;
-              let geom;
+              let collisionIntervals = null;
+              let geom = null;
 
               if (item.type === "milestone") {
                 const centerAngle = item.startWeek * DEG_PER_WEEK + DEG_PER_WEEK / 2; // relative to 0° = Jan W1
                 // Exact angular half-width covered by the diamond + visual margin
                 const visualHalfRad = Math.asin(Math.min(0.95, (diamondTangentialHalf + gapPx * 0.7) / rMid));
                 const visualHalfDeg = (visualHalfRad * 180) / Math.PI;
-                // Reserve at least half a week or the diamond's full visual width, whichever is larger
-                const reserveHalfDeg = Math.max(DEG_PER_WEEK / 2, visualHalfDeg);
-                collisionIntervals = splitNormalizedIntervals(centerAngle - reserveHalfDeg, centerAngle + reserveHalfDeg);
-                geom = {
-                  centerAngleDeg: START_OFFSET_DEG + centerAngle,
-                  rMid,
-                  diamondRadialHalf,
-                  diamondTangentialHalf
-                };
+                const reserveHalfDeg = Math.max(DEG_PER_WEEK * 0.52, visualHalfDeg);
+
+                // Side label sizing & angular span along the same concentric track
+                const labelFontSize = Math.max(8.5, Math.min(11, trackStep * 0.44));
+                const maxLabelChars = rMid < 180 ? 15 : 22;
+                const labelText = item.title.length > maxLabelChars
+                  ? item.title.slice(0, maxLabelChars - 1).trimEnd() + "…"
+                  : item.title;
+                const labelGapPx = 6;
+                const estTextWidthPx = labelText.length * labelFontSize * 0.61 + 10;
+                const labelGapDeg = (labelGapPx / rMid) * (180 / Math.PI);
+                const labelTextDeg = (estTextWidthPx / rMid) * (180 / Math.PI);
+                const totalLabelDeg = labelGapDeg + labelTextDeg;
+
+                // Try placing the side label clockwise first, then counter-clockwise
+                const cwStart = centerAngle - reserveHalfDeg;
+                const cwEnd = centerAngle + reserveHalfDeg + totalLabelDeg;
+                const cwIntervals = splitNormalizedIntervals(cwStart, cwEnd);
+                const cwCollides = tracks[t].some((occ) => intervalsOverlap(cwIntervals, occ));
+
+                if (!cwCollides) {
+                  collisionIntervals = cwIntervals;
+                  geom = {
+                    centerAngleDeg: START_OFFSET_DEG + centerAngle,
+                    rMid,
+                    diamondRadialHalf,
+                    diamondTangentialHalf,
+                    labelSide: "cw",
+                    labelText,
+                    labelFontSize,
+                    labelStartDeg: START_OFFSET_DEG + centerAngle + visualHalfDeg + labelGapDeg * 0.6,
+                    labelEndDeg: START_OFFSET_DEG + centerAngle + reserveHalfDeg + totalLabelDeg
+                  };
+                } else {
+                  const ccwStart = centerAngle - reserveHalfDeg - totalLabelDeg;
+                  const ccwEnd = centerAngle + reserveHalfDeg;
+                  const ccwIntervals = splitNormalizedIntervals(ccwStart, ccwEnd);
+                  const ccwCollides = tracks[t].some((occ) => intervalsOverlap(ccwIntervals, occ));
+                  if (!ccwCollides) {
+                    collisionIntervals = ccwIntervals;
+                    geom = {
+                      centerAngleDeg: START_OFFSET_DEG + centerAngle,
+                      rMid,
+                      diamondRadialHalf,
+                      diamondTangentialHalf,
+                      labelSide: "ccw",
+                      labelText,
+                      labelFontSize,
+                      labelStartDeg: START_OFFSET_DEG + centerAngle - reserveHalfDeg - totalLabelDeg,
+                      labelEndDeg: START_OFFSET_DEG + centerAngle - visualHalfDeg - labelGapDeg * 0.6
+                    };
+                  }
+                }
               } else {
                 const weekLen = getEventWeekLength(item.startWeek, item.endWeek);
                 const fullYear = weekLen >= TOTAL_WEEKS;
                 if (fullYear) {
-                  collisionIntervals = [[0, 360]];
-                  geom = {
-                    fullYear: true,
-                    startAngleDeg: START_OFFSET_DEG,
-                    endAngleDeg: START_OFFSET_DEG + 360,
-                    rMid,
-                    rOut: rMid + arcThickness / 2,
-                    rIn: rMid - arcThickness / 2,
-                    arcThickness,
-                    weekLen
-                  };
+                  const candidateIntervals = [[0, 360]];
+                  if (!tracks[t].some((occ) => intervalsOverlap(candidateIntervals, occ))) {
+                    collisionIntervals = candidateIntervals;
+                    geom = {
+                      fullYear: true,
+                      startAngleDeg: START_OFFSET_DEG,
+                      endAngleDeg: START_OFFSET_DEG + 360,
+                      rMid,
+                      rOut: rMid + arcThickness / 2,
+                      rIn: rMid - arcThickness / 2,
+                      arcThickness,
+                      weekLen
+                    };
+                  }
                 } else {
                   const rawStart = item.startWeek * DEG_PER_WEEK;
                   const rawEnd = rawStart + weekLen * DEG_PER_WEEK;
@@ -1870,33 +2024,24 @@
                   const drawStart = rawStart + drawInsetDeg;
                   const drawEnd = rawEnd - drawInsetDeg;
 
-                  // Collision span covers the exact full week interval [rawStart, rawEnd]
-                  // so back-to-back weeks (e.g. W1..W4 and W5..W8) can cleanly share a track
-                  // with a guaranteed 2*drawInsetDeg >= gapDeg visual gap!
-                  collisionIntervals = splitNormalizedIntervals(rawStart, rawEnd);
-                  geom = {
-                    fullYear: false,
-                    startAngleDeg: START_OFFSET_DEG + drawStart,
-                    endAngleDeg: START_OFFSET_DEG + drawEnd,
-                    rMid,
-                    rOut: rMid + arcThickness / 2,
-                    rIn: rMid - arcThickness / 2,
-                    arcThickness,
-                    weekLen
-                  };
+                  const candidateIntervals = splitNormalizedIntervals(rawStart, rawEnd);
+                  if (!tracks[t].some((occ) => intervalsOverlap(candidateIntervals, occ))) {
+                    collisionIntervals = candidateIntervals;
+                    geom = {
+                      fullYear: false,
+                      startAngleDeg: START_OFFSET_DEG + drawStart,
+                      endAngleDeg: START_OFFSET_DEG + drawEnd,
+                      rMid,
+                      rOut: rMid + arcThickness / 2,
+                      rIn: rMid - arcThickness / 2,
+                      arcThickness,
+                      weekLen
+                    };
+                  }
                 }
               }
 
-              // Check collision against every item already on track t
-              let collides = false;
-              for (let k = 0; k < tracks[t].length; k++) {
-                if (intervalsOverlap(collisionIntervals, tracks[t][k])) {
-                  collides = true;
-                  break;
-                }
-              }
-
-              if (!collides) {
+              if (collisionIntervals && geom) {
                 assignedTrack = t;
                 assignedIntervals = collisionIntervals;
                 assignedGeometry = geom;
@@ -1942,6 +2087,55 @@
           `A ${rOut.toFixed(2)} ${rOut.toFixed(2)} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
           `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
           `A ${rIn.toFixed(2)} ${rIn.toFixed(2)} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+          "Z"
+        ].join(" ");
+      }
+
+      /**
+       * Builds an annular sector path with smooth rounded corners on all 4 corners.
+       * Automatically clamps corner radius so short 1-week arcs never self-intersect.
+       */
+      function buildRoundedAnnularSectorPath(cx, cy, rIn, rOut, startDeg, endDeg, maxCornerPx = 9) {
+        const sweep = endDeg - startDeg;
+        const sweepRad = (sweep * Math.PI) / 180;
+        const thickness = rOut - rIn;
+        const cr = Math.max(1.2, Math.min(maxCornerPx, thickness * 0.46, rIn * sweepRad * 0.42));
+
+        const dOutDeg = (cr / rOut) * (180 / Math.PI);
+        const dInDeg = (cr / rIn) * (180 / Math.PI);
+        const outSweep = sweep - 2 * dOutDeg;
+        const inSweep = sweep - 2 * dInDeg;
+
+        if (outSweep <= 0.1 || inSweep <= 0.1) {
+          return buildAnnularSectorPath(cx, cy, rIn, rOut, startDeg, endDeg);
+        }
+
+        const largeArcOut = outSweep > 180 ? 1 : 0;
+        const largeArcIn = inSweep > 180 ? 1 : 0;
+
+        const p1 = polarToCartesian(cx, cy, rOut, startDeg + dOutDeg);
+        const p2 = polarToCartesian(cx, cy, rOut, endDeg - dOutDeg);
+        const cOutEnd = polarToCartesian(cx, cy, rOut, endDeg);
+        const p3 = polarToCartesian(cx, cy, rOut - cr, endDeg);
+        const p4 = polarToCartesian(cx, cy, rIn + cr, endDeg);
+        const cInEnd = polarToCartesian(cx, cy, rIn, endDeg);
+        const p5 = polarToCartesian(cx, cy, rIn, endDeg - dInDeg);
+        const p6 = polarToCartesian(cx, cy, rIn, startDeg + dInDeg);
+        const cInStart = polarToCartesian(cx, cy, rIn, startDeg);
+        const p7 = polarToCartesian(cx, cy, rIn + cr, startDeg);
+        const p8 = polarToCartesian(cx, cy, rOut - cr, startDeg);
+        const cOutStart = polarToCartesian(cx, cy, rOut, startDeg);
+
+        return [
+          `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+          `A ${rOut.toFixed(2)} ${rOut.toFixed(2)} 0 ${largeArcOut} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+          `Q ${cOutEnd.x.toFixed(2)} ${cOutEnd.y.toFixed(2)} ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+          `L ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+          `Q ${cInEnd.x.toFixed(2)} ${cInEnd.y.toFixed(2)} ${p5.x.toFixed(2)} ${p5.y.toFixed(2)}`,
+          `A ${rIn.toFixed(2)} ${rIn.toFixed(2)} 0 ${largeArcIn} 0 ${p6.x.toFixed(2)} ${p6.y.toFixed(2)}`,
+          `Q ${cInStart.x.toFixed(2)} ${cInStart.y.toFixed(2)} ${p7.x.toFixed(2)} ${p7.y.toFixed(2)}`,
+          `L ${p8.x.toFixed(2)} ${p8.y.toFixed(2)}`,
+          `Q ${cOutStart.x.toFixed(2)} ${cOutStart.y.toFixed(2)} ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
           "Z"
         ].join(" ");
       }
@@ -2078,7 +2272,7 @@
             }));
           }
 
-          // Interactive clickable week wedge in the week ring (click to add item on this week)
+          // Interactive week wedge in the week ring (click or drag across weeks to create)
           const a0 = START_OFFSET_DEG + w * DEG_PER_WEEK;
           const a1 = a0 + DEG_PER_WEEK;
           const wedge = svgEl("path", {
@@ -2088,9 +2282,13 @@
             "data-week": w
           });
           const titleEl = svgEl("title");
-          titleEl.textContent = "Click to add event or milestone on " + formatWeekShort(w);
+          titleEl.textContent = "Click or drag from " + formatWeekShort(w) + " to add an event";
           wedge.appendChild(titleEl);
-          wedge.addEventListener("click", () => openNewEventForWeek(w));
+          wedge.addEventListener("pointerdown", (evt) => {
+            if (evt.button !== 0) return;
+            evt.preventDefault();
+            startWeekRingCreateDrag(w, evt);
+          });
           els.layerWeeksInteractive.appendChild(wedge);
 
           // Week number label (1..4) in week ring
@@ -2240,16 +2438,57 @@
             }
 
             group.appendChild(dmGroup);
+
+            // Non-overlapping upright curved side label right beside the milestone diamond
+            if (p.labelText) {
+              const pathId = "ms-label-" + item.id;
+              const sweep = p.labelEndDeg - p.labelStartDeg;
+              const midDeg = normalizeDeg(p.labelStartDeg + sweep / 2);
+              const isBottomHalf = midDeg > 0 && midDeg < 180;
+              const labelPathD = buildUprightTextArcPath(CX, CY, p.rMid, p.labelStartDeg, p.labelEndDeg);
+
+              els.svgDefs.appendChild(svgEl("path", {
+                id: pathId,
+                class: "dynamic-arc-path",
+                d: labelPathD
+              }));
+
+              // Anchor the text right next to the diamond, accounting for path reversal in the bottom half
+              let anchor = "start";
+              let offset = "0%";
+              if (p.labelSide === "cw") {
+                anchor = isBottomHalf ? "end" : "start";
+                offset = isBottomHalf ? "100%" : "0%";
+              } else {
+                anchor = isBottomHalf ? "start" : "end";
+                offset = isBottomHalf ? "0%" : "100%";
+              }
+
+              const msText = svgEl("text", {
+                class: "milestone-label",
+                fill: "#2A2824",
+                "font-size": p.labelFontSize.toFixed(1),
+                "text-anchor": anchor,
+                "dominant-baseline": "central"
+              });
+              const msTp = svgEl("textPath", {
+                href: "#" + pathId,
+                startOffset: offset
+              });
+              msTp.textContent = p.labelText;
+              msText.appendChild(msTp);
+              group.appendChild(msText);
+            }
           } else {
-            // Event Arc
+            // Event Arc with sleek rounded corners
             const dPath = p.fullYear
               ? buildFullAnnulusPath(CX, CY, p.rIn, p.rOut)
-              : buildAnnularSectorPath(CX, CY, p.rIn, p.rOut, p.startAngleDeg, p.endAngleDeg);
+              : buildRoundedAnnularSectorPath(CX, CY, p.rIn, p.rOut, p.startAngleDeg, p.endAngleDeg);
 
-            // Selection outline path
+            // Selection outline path matching rounded corners
             const selPath = p.fullYear
               ? buildFullAnnulusPath(CX, CY, p.rIn - 2, p.rOut + 2)
-              : buildAnnularSectorPath(CX, CY, p.rIn - 2, p.rOut + 2, p.startAngleDeg - 0.35, p.endAngleDeg + 0.35);
+              : buildRoundedAnnularSectorPath(CX, CY, p.rIn - 2, p.rOut + 2, p.startAngleDeg - 0.35, p.endAngleDeg + 0.35, 11);
 
             group.appendChild(svgEl("path", {
               d: selPath,
@@ -2302,25 +2541,92 @@
                 group.appendChild(textEl);
               }
             }
+
+            // Direct on-diagram start & end resize handles for non-full-year events
+            if (!p.fullYear) {
+              const handleR = Math.max(3.6, Math.min(5.2, p.arcThickness * 0.28));
+              const startPos = polarToCartesian(CX, CY, p.rMid, p.startAngleDeg);
+              const endPos = polarToCartesian(CX, CY, p.rMid, p.endAngleDeg);
+
+              const startHandle = svgEl("circle", {
+                cx: startPos.x.toFixed(2),
+                cy: startPos.y.toFixed(2),
+                r: handleR.toFixed(2),
+                fill: "#FFFFFF",
+                stroke: cat.color,
+                "stroke-width": 2.2,
+                class: "resize-handle",
+                "data-handle": "start"
+              });
+              const shTitle = svgEl("title");
+              shTitle.textContent = "Drag to adjust start week";
+              startHandle.appendChild(shTitle);
+              startHandle.addEventListener("pointerdown", (evt) => {
+                if (evt.button !== 0) return;
+                evt.stopPropagation();
+                evt.preventDefault();
+                startItemDrag(item, "resize-start", evt);
+              });
+
+              const endHandle = svgEl("circle", {
+                cx: endPos.x.toFixed(2),
+                cy: endPos.y.toFixed(2),
+                r: handleR.toFixed(2),
+                fill: "#FFFFFF",
+                stroke: cat.color,
+                "stroke-width": 2.2,
+                class: "resize-handle",
+                "data-handle": "end"
+              });
+              const ehTitle = svgEl("title");
+              ehTitle.textContent = "Drag to adjust end week";
+              endHandle.appendChild(ehTitle);
+              endHandle.addEventListener("pointerdown", (evt) => {
+                if (evt.button !== 0) return;
+                evt.stopPropagation();
+                evt.preventDefault();
+                startItemDrag(item, "resize-end", evt);
+              });
+
+              group.append(startHandle, endHandle);
+            }
           }
 
-          // Pointer & keyboard interactions
+          // Pointer, drag, double-click & keyboard interactions
+          group.addEventListener("pointerdown", (evt) => {
+            if (evt.button !== 0) return;
+            if (evt.target && evt.target.classList && evt.target.classList.contains("resize-handle")) return;
+            evt.stopPropagation();
+            startItemDrag(item, "move", evt);
+          });
           group.addEventListener("mouseenter", (evt) => {
+            if (activeDrag) return;
             ui.hoveredItemId = item.id;
             updateHighlightStates();
             showTooltip(item, evt.clientX, evt.clientY);
           });
           group.addEventListener("mousemove", (evt) => {
+            if (activeDrag) return;
             positionTooltip(evt.clientX, evt.clientY);
           });
           group.addEventListener("mouseleave", () => {
+            if (activeDrag) return;
             ui.hoveredItemId = null;
             updateHighlightStates();
             hideTooltip();
           });
           group.addEventListener("click", (evt) => {
             evt.stopPropagation();
+            if (suppressNextClick) {
+              suppressNextClick = false;
+              return;
+            }
             selectAndEditItem(item.id);
+          });
+          group.addEventListener("dblclick", (evt) => {
+            evt.stopPropagation();
+            evt.preventDefault();
+            openInlineRename(item.id, evt.clientX, evt.clientY);
           });
           group.addEventListener("keydown", (evt) => {
             if (evt.key === "Enter" || evt.key === " ") {
@@ -2500,6 +2806,235 @@
       function hideTooltip() {
         els.tooltip.classList.remove("visible");
         els.tooltip.setAttribute("aria-hidden", "true");
+      }
+
+      /* ======================================================================
+         Direct On-Diagram Interactive Editing (Drag, Resize, Create, Rename)
+         ====================================================================== */
+      function clientPointToWeekIndex(clientX, clientY) {
+        const ctm = els.svg.getScreenCTM();
+        if (!ctm) return 0;
+        const pt = els.svg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        const angleDeg = (Math.atan2(svgPt.y - CY, svgPt.x - CX) * 180) / Math.PI;
+        const relDeg = normalizeDeg(angleDeg - START_OFFSET_DEG);
+        return Math.floor(relDeg / DEG_PER_WEEK) % TOTAL_WEEKS;
+      }
+
+      function showDragReadout(text, clientX, clientY) {
+        els.dragReadout.textContent = text;
+        els.dragReadout.setAttribute("aria-hidden", "false");
+        els.dragReadout.classList.add("visible");
+        const rect = els.dragReadout.getBoundingClientRect();
+        let left = clientX + 14;
+        let top = clientY - rect.height - 14;
+        if (left + rect.width > window.innerWidth - 12) left = clientX - rect.width - 14;
+        if (top < 12) top = clientY + 18;
+        els.dragReadout.style.left = Math.max(12, left) + "px";
+        els.dragReadout.style.top = Math.max(12, top) + "px";
+      }
+
+      function hideDragReadout() {
+        els.dragReadout.classList.remove("visible");
+        els.dragReadout.setAttribute("aria-hidden", "true");
+      }
+
+      function syncSidebarFormIfEditing(item) {
+        if (ui.eventFormOpen && ui.editingItemId === item.id) {
+          const sp = fromWeekIndex(item.startWeek);
+          const ep = fromWeekIndex(item.endWeek);
+          els.eventTitleInput.value = item.title;
+          els.eventStartMonth.value = String(sp.month);
+          els.eventStartWeek.value = String(sp.week);
+          els.eventEndMonth.value = String(ep.month);
+          els.eventEndWeek.value = String(ep.week);
+          updateDurationHint();
+        }
+      }
+
+      function startItemDrag(item, mode, evt) {
+        closeInlineRename();
+        const pointerWeek = clientPointToWeekIndex(evt.clientX, evt.clientY);
+        activeDrag = {
+          kind: "item",
+          mode, // "move" | "resize-start" | "resize-end"
+          itemId: item.id,
+          startClientX: evt.clientX,
+          startClientY: evt.clientY,
+          initialPointerWeek: pointerWeek,
+          origStartWeek: item.startWeek,
+          origEndWeek: item.endWeek,
+          lastWeek: pointerWeek,
+          moved: false
+        };
+      }
+
+      function startWeekRingCreateDrag(startWeek, evt) {
+        closeInlineRename();
+        activeDrag = {
+          kind: "create",
+          startWeek,
+          currentWeek: startWeek,
+          startClientX: evt.clientX,
+          startClientY: evt.clientY,
+          moved: false
+        };
+      }
+
+      function renderCreatePreviewArc(startWeek, endWeek) {
+        els.layerInteractionOverlay.replaceChildren();
+        const len = getEventWeekLength(startWeek, endWeek);
+        const rawStart = startWeek * DEG_PER_WEEK;
+        const rawEnd = rawStart + len * DEG_PER_WEEK;
+        const pathD = len >= TOTAL_WEEKS
+          ? buildFullAnnulusPath(CX, CY, R_WEEK_INNER + 2, R_MONTH_INNER - 2)
+          : buildRoundedAnnularSectorPath(CX, CY, R_WEEK_INNER + 2, R_MONTH_INNER - 2, START_OFFSET_DEG + rawStart + 0.4, START_OFFSET_DEG + rawEnd - 0.4, 6);
+        els.layerInteractionOverlay.appendChild(svgEl("path", {
+          d: pathD,
+          fill: "rgba(31, 78, 95, 0.28)",
+          stroke: "#1F4E5F",
+          "stroke-width": 1.6,
+          "pointer-events": "none"
+        }));
+      }
+
+      function handleGlobalPointerMove(evt) {
+        if (!activeDrag) return;
+        const dist = Math.hypot(evt.clientX - activeDrag.startClientX, evt.clientY - activeDrag.startClientY);
+
+        if (activeDrag.kind === "item") {
+          if (!activeDrag.moved && dist < 5) return;
+          if (!activeDrag.moved) {
+            activeDrag.moved = true;
+            document.body.classList.add("is-dragging");
+            hideTooltip();
+            ui.selectedItemId = activeDrag.itemId;
+          }
+
+          const item = state.items.find((i) => i.id === activeDrag.itemId);
+          if (!item) return;
+
+          const curWeek = clientPointToWeekIndex(evt.clientX, evt.clientY);
+          if (curWeek !== activeDrag.lastWeek || activeDrag.moved) {
+            activeDrag.lastWeek = curWeek;
+            if (activeDrag.mode === "move") {
+              const delta = curWeek - activeDrag.initialPointerWeek;
+              item.startWeek = clampWeek(activeDrag.origStartWeek + delta);
+              item.endWeek = item.type === "milestone"
+                ? item.startWeek
+                : clampWeek(activeDrag.origEndWeek + delta);
+            } else if (activeDrag.mode === "resize-start") {
+              item.startWeek = curWeek;
+            } else if (activeDrag.mode === "resize-end") {
+              item.endWeek = curWeek;
+            }
+            renderCalendarItems();
+            syncSidebarFormIfEditing(item);
+          }
+
+          const verb = activeDrag.mode === "move" ? "Moving" : (activeDrag.mode === "resize-start" ? "Start" : "End");
+          showDragReadout(`${verb} · ${formatItemSpan(item)}`, evt.clientX, evt.clientY);
+        } else if (activeDrag.kind === "create") {
+          if (!activeDrag.moved && dist < 5) return;
+          if (!activeDrag.moved) {
+            activeDrag.moved = true;
+            document.body.classList.add("is-dragging");
+            hideTooltip();
+          }
+          const curWeek = clientPointToWeekIndex(evt.clientX, evt.clientY);
+          activeDrag.currentWeek = curWeek;
+          renderCreatePreviewArc(activeDrag.startWeek, curWeek);
+          const len = getEventWeekLength(activeDrag.startWeek, curWeek);
+          showDragReadout(`New Event · ${formatWeekShort(activeDrag.startWeek)} → ${formatWeekShort(curWeek)} (${len} wk${len === 1 ? "" : "s"})`, evt.clientX, evt.clientY);
+        }
+      }
+
+      function handleGlobalPointerUp() {
+        if (!activeDrag) return;
+        const drag = activeDrag;
+        activeDrag = null;
+        document.body.classList.remove("is-dragging");
+        hideDragReadout();
+        els.layerInteractionOverlay.replaceChildren();
+
+        if (drag.kind === "item") {
+          if (drag.moved) {
+            suppressNextClick = true;
+            setTimeout(() => { suppressNextClick = false; }, 120);
+            const item = state.items.find((i) => i.id === drag.itemId);
+            if (item) {
+              saveStateToStorage();
+              renderAll();
+              syncSidebarFormIfEditing(item);
+              const changed = item.startWeek !== drag.origStartWeek || item.endWeek !== drag.origEndWeek;
+              if (changed) {
+                const action = drag.mode === "move" ? "Moved" : "Resized";
+                showToast(`${action} “${item.title}” (${formatItemSpan(item)})`);
+              }
+            }
+          }
+        } else if (drag.kind === "create") {
+          if (drag.moved) {
+            openNewEventForRange(drag.startWeek, drag.currentWeek);
+          } else {
+            openNewEventForWeek(drag.startWeek);
+          }
+        }
+      }
+
+      function openNewEventForRange(startWeek, endWeek) {
+        openNewEventForWeek(startWeek);
+        const ep = fromWeekIndex(endWeek);
+        els.eventEndMonth.value = String(ep.month);
+        els.eventEndWeek.value = String(ep.week);
+        updateDurationHint();
+      }
+
+      function openInlineRename(itemId, clientX, clientY) {
+        const item = state.items.find((i) => i.id === itemId);
+        if (!item) return;
+        hideTooltip();
+        inlineRenameItemId = itemId;
+        els.inlineRenameInput.value = item.title;
+        els.inlineRenamePopover.classList.remove("hidden");
+
+        const rect = els.inlineRenamePopover.getBoundingClientRect();
+        let left = clientX - rect.width / 2;
+        let top = clientY - rect.height - 12;
+        if (left < 12) left = 12;
+        if (left + rect.width > window.innerWidth - 12) left = window.innerWidth - rect.width - 12;
+        if (top < 12) top = clientY + 14;
+        els.inlineRenamePopover.style.left = left + "px";
+        els.inlineRenamePopover.style.top = top + "px";
+
+        els.inlineRenameInput.focus();
+        els.inlineRenameInput.select();
+      }
+
+      function closeInlineRename() {
+        inlineRenameItemId = null;
+        els.inlineRenamePopover.classList.add("hidden");
+      }
+
+      function commitInlineRename(evt) {
+        evt.preventDefault();
+        if (!inlineRenameItemId) return;
+        const newTitle = els.inlineRenameInput.value.trim();
+        if (!newTitle) {
+          els.inlineRenameInput.focus();
+          return;
+        }
+        const item = state.items.find((i) => i.id === inlineRenameItemId);
+        if (item && item.title !== newTitle) {
+          item.title = newTitle;
+          saveStateToStorage();
+          renderAll();
+          syncSidebarFormIfEditing(item);
+          showToast("Renamed to “" + newTitle + "”");
+        }
+        closeInlineRename();
       }
 
       /* ======================================================================
@@ -3153,6 +3688,20 @@
           }
         });
 
+        // Global pointer listeners for direct on-diagram dragging & resizing
+        window.addEventListener("pointermove", handleGlobalPointerMove);
+        window.addEventListener("pointerup", handleGlobalPointerUp);
+        window.addEventListener("pointercancel", handleGlobalPointerUp);
+
+        // Inline quick-rename popover
+        els.inlineRenamePopover.addEventListener("submit", commitInlineRename);
+        els.inlineRenameCancel.addEventListener("click", closeInlineRename);
+        document.addEventListener("pointerdown", (evt) => {
+          if (inlineRenameItemId && !els.inlineRenamePopover.contains(evt.target)) {
+            closeInlineRename();
+          }
+        });
+
         // Clicking empty SVG space clears selection
         els.svg.addEventListener("click", (evt) => {
           if (evt.target === els.svg || evt.target.closest("#layer-backdrop") || evt.target.closest("#layer-center-hub")) {
@@ -3164,9 +3713,10 @@
           }
         });
 
-        // Escape key closes open form
+        // Escape key closes open form or inline rename
         document.addEventListener("keydown", (evt) => {
           if (evt.key === "Escape") {
+            if (inlineRenameItemId) closeInlineRename();
             if (ui.eventFormOpen) closeEventForm();
             if (ui.categoryFormOpen) closeCategoryForm();
           }
