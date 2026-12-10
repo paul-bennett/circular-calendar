@@ -143,6 +143,29 @@
       flex-shrink: 0;
     }
 
+    .toggle-today-btn {
+      gap: 7px;
+    }
+
+    .toggle-today-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #c9c3b8;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .toggle-today-btn.active {
+      border-color: #dfb7b7;
+      background: #fdf4f4;
+      color: #8f2424;
+    }
+
+    .toggle-today-btn.active .toggle-today-dot {
+      background: #c93333;
+      box-shadow: 0 0 0 2px rgba(201, 51, 51, 0.2);
+    }
+
     /* Buttons */
     .btn {
       display: inline-flex;
@@ -1106,6 +1129,10 @@
       </div>
 
       <div class="topbar-actions">
+        <button id="toggle-today-btn" class="btn toggle-today-btn active" type="button" aria-pressed="true" title="Toggle Today radial indicator line">
+          <span class="toggle-today-dot" aria-hidden="true"></span>
+          Today
+        </button>
         <input id="json-file-input" type="file" accept=".json,application/json" class="sr-only" />
         <button id="load-json-btn" class="btn" type="button" title="Load calendar data from a JSON file">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1136,9 +1163,10 @@
             <g id="layer-backdrop"></g>
             <g id="layer-grid"></g>
             <g id="layer-weeks-interactive"></g>
+            <g id="layer-ring-labels"></g>
+            <g id="layer-today"></g>
             <g id="layer-items"></g>
             <g id="layer-interaction-overlay"></g>
-            <g id="layer-ring-labels"></g>
             <g id="layer-center-hub"></g>
           </svg>
         </div>
@@ -1371,6 +1399,7 @@
         return {
           version: 1,
           title: "Annual Calendar",
+          showToday: true,
           categories: [
             { id: "cat-product", name: "Product", color: "#25637A" },
             { id: "cat-engineering", name: "Engineering", color: "#3B7A57" },
@@ -1537,6 +1566,7 @@
          ====================================================================== */
       const els = {
         calendarTitleInput: document.getElementById("calendar-title-input"),
+        toggleTodayBtn: document.getElementById("toggle-today-btn"),
         loadJsonBtn: document.getElementById("load-json-btn"),
         saveJsonBtn: document.getElementById("save-json-btn"),
         jsonFileInput: document.getElementById("json-file-input"),
@@ -1546,9 +1576,10 @@
         layerBackdrop: document.getElementById("layer-backdrop"),
         layerGrid: document.getElementById("layer-grid"),
         layerWeeksInteractive: document.getElementById("layer-weeks-interactive"),
+        layerRingLabels: document.getElementById("layer-ring-labels"),
+        layerToday: document.getElementById("layer-today"),
         layerItems: document.getElementById("layer-items"),
         layerInteractionOverlay: document.getElementById("layer-interaction-overlay"),
-        layerRingLabels: document.getElementById("layer-ring-labels"),
         layerCenterHub: document.getElementById("layer-center-hub"),
         legendPills: document.getElementById("legend-pills"),
         tooltip: document.getElementById("calendar-tooltip"),
@@ -1766,6 +1797,7 @@
         return {
           version: 1,
           title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, 40) : "Annual Calendar",
+          showToday: raw.showToday === undefined ? true : Boolean(raw.showToday),
           categories,
           items
         };
@@ -1795,6 +1827,7 @@
         const payload = {
           version: 1,
           title: state.title,
+          showToday: state.showToday,
           categories: state.categories,
           items: state.items
         };
@@ -2154,24 +2187,15 @@
       }
 
       /**
-       * Builds a textPath arc along radius r that automatically flips direction
-       * when centered in the lower half of the circle so labels always read upright.
+       * Builds a clockwise textPath arc along radius r so the base of all text
+       * consistently faces inward toward the centre of the circle.
        */
-      function buildUprightTextArcPath(cx, cy, r, startDeg, endDeg) {
+      function buildClockwiseTextArcPath(cx, cy, r, startDeg, endDeg) {
         const sweep = endDeg - startDeg;
-        const midDeg = normalizeDeg(startDeg + sweep / 2);
-        const isBottomHalf = midDeg > 0 && midDeg < 180;
         const largeArc = sweep > 180 ? 1 : 0;
-
-        if (isBottomHalf) {
-          const pStart = polarToCartesian(cx, cy, r, endDeg);
-          const pEnd = polarToCartesian(cx, cy, r, startDeg);
-          return `M ${pStart.x.toFixed(2)} ${pStart.y.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${largeArc} 0 ${pEnd.x.toFixed(2)} ${pEnd.y.toFixed(2)}`;
-        } else {
-          const pStart = polarToCartesian(cx, cy, r, startDeg);
-          const pEnd = polarToCartesian(cx, cy, r, endDeg);
-          return `M ${pStart.x.toFixed(2)} ${pStart.y.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${largeArc} 1 ${pEnd.x.toFixed(2)} ${pEnd.y.toFixed(2)}`;
-        }
+        const pStart = polarToCartesian(cx, cy, r, startDeg);
+        const pEnd = polarToCartesian(cx, cy, r, endDeg);
+        return `M ${pStart.x.toFixed(2)} ${pStart.y.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${largeArc} 1 ${pEnd.x.toFixed(2)} ${pEnd.y.toFixed(2)}`;
       }
 
       function truncateToArcLength(text, arcLenPx, fontSize) {
@@ -2291,11 +2315,10 @@
           });
           els.layerWeeksInteractive.appendChild(wedge);
 
-          // Week number label (1..4) in week ring
+          // Week number label (1..4) in week ring — base always facing centre
           const midAngle = a0 + DEG_PER_WEEK / 2;
           const labelPos = polarToCartesian(CX, CY, (R_MONTH_INNER + R_WEEK_INNER) / 2, midAngle);
-          const normMid = normalizeDeg(midAngle);
-          const rotation = (normMid > 0 && normMid < 180) ? midAngle - 90 : midAngle + 90;
+          const rotation = midAngle + 90;
           const weekLabel = svgEl("text", {
             x: labelPos.x.toFixed(2),
             y: labelPos.y.toFixed(2),
@@ -2311,7 +2334,7 @@
           els.layerRingLabels.appendChild(weekLabel);
         }
 
-        // Curved upright Month labels around the outer ring
+        // Curved Month labels around the outer ring — base always facing centre
         const rMonthText = (R_OUTER + R_MONTH_INNER) / 2;
         for (let m = 0; m < 12; m++) {
           const a0 = START_OFFSET_DEG + m * DEG_PER_MONTH + 1.5;
@@ -2319,7 +2342,7 @@
           const pathId = "month-label-path-" + m;
           const labelPath = svgEl("path", {
             id: pathId,
-            d: buildUprightTextArcPath(CX, CY, rMonthText, a0, a1)
+            d: buildClockwiseTextArcPath(CX, CY, rMonthText, a0, a1)
           });
           els.svgDefs.appendChild(labelPath);
 
@@ -2348,6 +2371,73 @@
           fill: "#1F4E5F",
           opacity: "0.8"
         }));
+      }
+
+      function renderTodayIndicator() {
+        els.layerToday.replaceChildren();
+        const active = Boolean(state.showToday);
+        els.toggleTodayBtn.classList.toggle("active", active);
+        els.toggleTodayBtn.setAttribute("aria-pressed", String(active));
+        if (!active) return;
+
+        const now = new Date();
+        const month = now.getMonth(); // 0..11
+        const day = now.getDate();    // 1..daysInMonth
+        const daysInMonth = new Date(now.getFullYear(), month + 1, 0).getDate();
+        const monthFrac = (day - 0.5) / daysInMonth;
+        const todayAngleDeg = START_OFFSET_DEG + (month + monthFrac) * DEG_PER_MONTH;
+
+        const pStart = polarToCartesian(CX, CY, R_HUB, todayAngleDeg);
+        const pEnd = polarToCartesian(CX, CY, R_OUTER + 2, todayAngleDeg);
+
+        const g = svgEl("g", {
+          id: "today-indicator-group",
+          "pointer-events": "none"
+        });
+
+        // Subtle white halo behind the red radial line so it reads crisply over month & week labels
+        g.appendChild(svgEl("line", {
+          x1: pStart.x.toFixed(2),
+          y1: pStart.y.toFixed(2),
+          x2: pEnd.x.toFixed(2),
+          y2: pEnd.y.toFixed(2),
+          stroke: "rgba(255, 255, 255, 0.72)",
+          "stroke-width": 4.2,
+          "stroke-linecap": "round"
+        }));
+
+        // Main crimson red radial line clipped cleanly at the central hub (R_HUB)
+        g.appendChild(svgEl("line", {
+          x1: pStart.x.toFixed(2),
+          y1: pStart.y.toFixed(2),
+          x2: pEnd.x.toFixed(2),
+          y2: pEnd.y.toFixed(2),
+          stroke: "#C93333",
+          "stroke-width": 2,
+          "stroke-linecap": "round"
+        }));
+
+        // Small inward-pointing red triangle at the outer rim indicating "Today"
+        const tipPos = polarToCartesian(CX, CY, R_OUTER - 1, todayAngleDeg);
+        const rot = todayAngleDeg + 90;
+        const triGroup = svgEl("g", {
+          transform: `translate(${tipPos.x.toFixed(2)} ${tipPos.y.toFixed(2)}) rotate(${rot.toFixed(2)})`
+        });
+        const tri = svgEl("polygon", {
+          points: "0,0 -6.5,-11.5 6.5,-11.5",
+          fill: "#C93333",
+          stroke: "#FFFFFF",
+          "stroke-width": 1.4,
+          "stroke-linejoin": "round",
+          "pointer-events": "auto"
+        });
+        const titleEl = svgEl("title");
+        titleEl.textContent = `Today: ${MONTHS[month]} ${day}`;
+        tri.appendChild(titleEl);
+        triGroup.appendChild(tri);
+        g.appendChild(triGroup);
+
+        els.layerToday.appendChild(g);
       }
 
       function renderCalendarItems() {
@@ -2439,13 +2529,10 @@
 
             group.appendChild(dmGroup);
 
-            // Non-overlapping upright curved side label right beside the milestone diamond
+            // Non-overlapping curved side label right beside the milestone diamond (base facing centre)
             if (p.labelText) {
               const pathId = "ms-label-" + item.id;
-              const sweep = p.labelEndDeg - p.labelStartDeg;
-              const midDeg = normalizeDeg(p.labelStartDeg + sweep / 2);
-              const isBottomHalf = midDeg > 0 && midDeg < 180;
-              const labelPathD = buildUprightTextArcPath(CX, CY, p.rMid, p.labelStartDeg, p.labelEndDeg);
+              const labelPathD = buildClockwiseTextArcPath(CX, CY, p.rMid, p.labelStartDeg, p.labelEndDeg);
 
               els.svgDefs.appendChild(svgEl("path", {
                 id: pathId,
@@ -2453,16 +2540,8 @@
                 d: labelPathD
               }));
 
-              // Anchor the text right next to the diamond, accounting for path reversal in the bottom half
-              let anchor = "start";
-              let offset = "0%";
-              if (p.labelSide === "cw") {
-                anchor = isBottomHalf ? "end" : "start";
-                offset = isBottomHalf ? "100%" : "0%";
-              } else {
-                anchor = isBottomHalf ? "start" : "end";
-                offset = isBottomHalf ? "0%" : "100%";
-              }
+              const anchor = p.labelSide === "cw" ? "start" : "end";
+              const offset = p.labelSide === "cw" ? "0%" : "100%";
 
               const msText = svgEl("text", {
                 class: "milestone-label",
@@ -2508,7 +2587,7 @@
               class: "item-shape"
             }));
 
-            // Curved text label strictly inside the arc ribbon
+            // Curved text label strictly inside the arc ribbon (base facing centre)
             if (p.arcThickness >= 10) {
               const fontSize = Math.max(8.5, Math.min(11.5, p.arcThickness * 0.56));
               const textStartDeg = p.fullYear ? -140 : p.startAngleDeg;
@@ -2522,7 +2601,7 @@
                 els.svgDefs.appendChild(svgEl("path", {
                   id: pathId,
                   class: "dynamic-arc-path",
-                  d: buildUprightTextArcPath(CX, CY, p.rMid, textStartDeg, textEndDeg)
+                  d: buildClockwiseTextArcPath(CX, CY, p.rMid, textStartDeg, textEndDeg)
                 }));
 
                 const textEl = svgEl("text", {
@@ -3298,6 +3377,7 @@
       function renderAll() {
         els.calendarTitleInput.value = state.title;
         populateCategorySelect();
+        renderTodayIndicator();
         renderCalendarItems();
         renderLegendPills();
         renderEventsList();
@@ -3633,6 +3713,13 @@
           state.title = els.calendarTitleInput.value;
           saveStateToStorage();
           renderCenterHub();
+        });
+
+        // Toggle "Today" red radial line
+        els.toggleTodayBtn.addEventListener("click", () => {
+          state.showToday = !state.showToday;
+          saveStateToStorage();
+          renderTodayIndicator();
         });
 
         // Save / Load JSON
