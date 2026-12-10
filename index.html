@@ -1,0 +1,3175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Circular Calendar — Annual Event &amp; Milestone Wheel</title>
+  <meta name="description" content="Interactive single-page Circular Calendar displaying a full 12-month, 48-week year with non-overlapping coloured event arcs, milestone diamonds, category management, and JSON import/export." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231f4e5f'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffffff' stroke-width='2' opacity='0.45'/%3E%3Cpath d='M16 7 A9 9 0 0 1 25 16' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round'/%3E%3Cpolygon points='16,21 19,24 16,27 13,24' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-canvas: #f6f4ef;
+      --bg-surface: #ffffff;
+      --bg-subtle: #efece5;
+      --bg-hover: #f9f7f3;
+      --border: #e3ded4;
+      --border-strong: #cfc9bc;
+      --text-primary: #1b1a17;
+      --text-secondary: #5e5a52;
+      --text-muted: #8b8579;
+      --accent: #1f4e5f;
+      --accent-hover: #163b48;
+      --accent-soft: #e6f0f3;
+      --danger: #b83b3b;
+      --danger-soft: #fbecec;
+      --shadow-sm: 0 1px 2px rgba(27, 26, 23, 0.05);
+      --shadow-md: 0 8px 24px rgba(27, 26, 23, 0.08);
+      --shadow-lg: 0 16px 40px rgba(27, 26, 23, 0.14);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-titles {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .brand-titles h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .calendar-meta-inputs {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inline-meta-input {
+      border: 1px solid transparent;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .inline-meta-input:hover {
+      border-color: var(--border-strong);
+    }
+
+    .inline-meta-input:focus {
+      outline: none;
+      background: var(--bg-surface);
+      border-color: var(--accent);
+    }
+
+    #calendar-title-input {
+      width: 170px;
+    }
+
+    #calendar-year-input {
+      width: 68px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.08s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--bg-hover);
+      border-color: #b8b0a1;
+    }
+
+    .btn:active {
+      transform: translateY(0.5px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: #e6c3c3;
+      background: var(--bg-surface);
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 5px 8px;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-subtle);
+      border-color: transparent;
+      color: var(--text-primary);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    .btn-icon {
+      padding: 5px;
+      width: 28px;
+      height: 28px;
+    }
+
+    /* Main Two-Column Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 400px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Calendar Stage */
+    .stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 24px 18px;
+      min-height: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.85) 0%, rgba(246, 244, 239, 0.95) 68%);
+    }
+
+    .svg-frame {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #calendar-svg {
+      width: 100%;
+      height: 100%;
+      max-width: min(760px, calc(100vh - 150px));
+      max-height: min(760px, calc(100vh - 150px));
+      display: block;
+      user-select: none;
+      overflow: visible;
+    }
+
+    /* SVG Interactive Elements */
+    .week-wedge {
+      cursor: pointer;
+      transition: fill 0.12s ease;
+    }
+
+    .week-wedge:hover {
+      fill: rgba(31, 78, 95, 0.08);
+    }
+
+    .cal-item {
+      cursor: pointer;
+      transition: opacity 0.18s ease, filter 0.18s ease;
+    }
+
+    .cal-item:focus {
+      outline: none;
+    }
+
+    .cal-item .item-shape {
+      transition: filter 0.16s ease, stroke-width 0.16s ease, transform 0.16s ease;
+    }
+
+    .cal-item.dimmed {
+      opacity: 0.22;
+    }
+
+    .cal-item.active .item-shape,
+    .cal-item:hover .item-shape {
+      filter: drop-shadow(0 3px 8px rgba(27, 26, 23, 0.24));
+    }
+
+    .cal-item.selected .item-selection-ring,
+    .cal-item:focus-visible .item-selection-ring {
+      opacity: 1;
+    }
+
+    .item-selection-ring {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .arc-label {
+      pointer-events: none;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    /* Legend & Filter Bar beneath SVG */
+    .stage-footer {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .legend-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .legend-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .legend-pill.active {
+      background: var(--text-primary);
+      border-color: var(--text-primary);
+      color: #ffffff;
+    }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-key-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Floating SVG Tooltip */
+    .calendar-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      background: rgba(27, 26, 23, 0.96);
+      color: #ffffff;
+      border-radius: var(--radius-md);
+      padding: 10px 13px;
+      max-width: 270px;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    .calendar-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .tooltip-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 4px;
+    }
+
+    .tooltip-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .tooltip-swatch.diamond {
+      border-radius: 1px;
+      transform: rotate(45deg);
+    }
+
+    .tooltip-title {
+      font-weight: 650;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+
+    .tooltip-meta {
+      font-size: 11.5px;
+      color: #d3cec4;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .tooltip-notes {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 12px;
+      color: #e9e6df;
+      line-height: 1.35;
+    }
+
+    /* Right Management Panel */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 10px 16px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 9px 8px 11px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: color 0.14s, border-color 0.14s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-count {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tab-btn.active .tab-count {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    /* Toolbar inside panel */
+    .panel-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    /* Editor Card */
+    .editor-card {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .editor-card.hidden {
+      display: none;
+    }
+
+    .editor-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .editor-card-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      transition: border-color 0.14s;
+    }
+
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .form-textarea {
+      resize: vertical;
+      min-height: 54px;
+    }
+
+    .segmented-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 8px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .week-picker-row {
+      display: grid;
+      grid-template-columns: 1fr 92px;
+      gap: 8px;
+    }
+
+    .duration-hint {
+      font-size: 12px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      font-weight: 550;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .form-error {
+      font-size: 12px;
+      color: var(--danger);
+      font-weight: 550;
+      display: none;
+    }
+
+    .form-error.visible {
+      display: block;
+    }
+
+    .form-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .form-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    /* Color Picker & Swatch Grid */
+    .color-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-native-input {
+      width: 40px;
+      height: 34px;
+      padding: 2px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .color-hex-input {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      text-transform: uppercase;
+    }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .swatch-btn {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 5px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.1s ease;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .swatch-btn.selected {
+      border-color: var(--text-primary);
+      transform: scale(1.08);
+    }
+
+    /* List Items */
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .list-card {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+    }
+
+    .list-card:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    .list-card.selected {
+      border-color: var(--accent);
+      background: #f3f8fa;
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .list-card-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .item-glyph {
+      width: 14px;
+      height: 14px;
+      margin-top: 3px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .glyph-arc {
+      width: 14px;
+      height: 8px;
+      border-radius: 4px;
+    }
+
+    .glyph-diamond {
+      width: 10px;
+      height: 10px;
+      transform: rotate(45deg);
+      border-radius: 1.5px;
+    }
+
+    .list-card-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .list-card-title {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .list-card-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .list-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+      opacity: 0.72;
+      transition: opacity 0.12s;
+    }
+
+    .list-card:hover .list-card-actions,
+    .list-card.selected .list-card-actions {
+      opacity: 1;
+    }
+
+    /* Category List Card */
+    .cat-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+    }
+
+    .cat-card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .cat-card-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .cat-swatch-lg {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      border: 1px solid rgba(27, 26, 23, 0.14);
+    }
+
+    .cat-name {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cat-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cat-reassign-box {
+      background: var(--danger-soft);
+      border: 1px solid #ecc6c6;
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--text-primary);
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 550;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      background: var(--danger);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 980px) {
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+
+      .stage {
+        padding: 16px;
+      }
+
+      #calendar-svg {
+        max-width: min(640px, 94vw);
+        max-height: min(640px, 94vw);
+      }
+
+      .sidebar {
+        border-left: none;
+        border-top: 1px solid var(--border);
+        overflow: visible;
+      }
+
+      .panel-body {
+        overflow: visible;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .topbar {
+        flex-wrap: wrap;
+        padding: 10px 14px;
+      }
+
+      .topbar-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+
+      #calendar-title-input {
+        width: 135px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header Bar -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 3v3M21 12h-3M12 21v-3M3 12h3"></path>
+            <path d="M12 7a5 5 0 0 1 5 5" stroke-width="2.4"></path>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <h1>Circular Calendar</h1>
+          <div class="calendar-meta-inputs">
+            <label for="calendar-title-input" class="sr-only">Calendar Title</label>
+            <input id="calendar-title-input" class="inline-meta-input" type="text" maxlength="40" placeholder="Calendar title" title="Edit calendar title" />
+            <label for="calendar-year-input" class="sr-only">Calendar Year</label>
+            <input id="calendar-year-input" class="inline-meta-input" type="text" maxlength="10" placeholder="2026" title="Edit calendar year" />
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <input id="json-file-input" type="file" accept=".json,application/json" class="sr-only" />
+        <button id="load-json-btn" class="btn" type="button" title="Load calendar data from a JSON file">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          Load JSON
+        </button>
+        <button id="save-json-btn" class="btn btn-primary" type="button" title="Save calendar data to a JSON file">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Save JSON
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Circular SVG Canvas -->
+      <section class="stage" aria-label="Circular Calendar Visualization">
+        <div class="svg-frame">
+          <svg id="calendar-svg" viewBox="0 0 900 900" role="img" aria-label="Annual circular calendar divided into 12 months and 48 weeks">
+            <defs id="svg-defs"></defs>
+            <g id="layer-backdrop"></g>
+            <g id="layer-grid"></g>
+            <g id="layer-weeks-interactive"></g>
+            <g id="layer-items"></g>
+            <g id="layer-ring-labels"></g>
+            <g id="layer-center-hub"></g>
+          </svg>
+        </div>
+
+        <div class="stage-footer">
+          <div id="legend-pills" class="legend-pills" aria-label="Filter by category"></div>
+          <div class="legend-key" aria-hidden="true">
+            <span class="legend-key-item">
+              <svg width="18" height="10" viewBox="0 0 18 10"><rect x="1" y="2" width="16" height="6" rx="3" fill="#5e5a52"></rect></svg>
+              Event Arc
+            </span>
+            <span class="legend-key-item">
+              <svg width="12" height="12" viewBox="0 0 12 12"><polygon points="6,1 11,6 6,11 1,6" fill="#5e5a52"></polygon></svg>
+              Milestone
+            </span>
+            <span>Click any week to add</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Events & Categories Editor Sidebar -->
+      <aside class="sidebar" aria-label="Calendar Editor">
+        <div class="tabs" role="tablist">
+          <button id="tab-events" class="tab-btn active" role="tab" aria-selected="true" aria-controls="pane-events" type="button">
+            Events &amp; Milestones
+            <span id="events-count-badge" class="tab-count">0</span>
+          </button>
+          <button id="tab-categories" class="tab-btn" role="tab" aria-selected="false" aria-controls="pane-categories" type="button">
+            Categories
+            <span id="categories-count-badge" class="tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="panel-body">
+          <!-- Events & Milestones Tab -->
+          <div id="pane-events" class="tab-pane active" role="tabpanel" aria-labelledby="tab-events">
+            <div class="panel-toolbar">
+              <label for="event-search-input" class="sr-only">Filter events</label>
+              <input id="event-search-input" class="search-input" type="search" placeholder="Search events & milestones…" />
+              <button id="new-event-btn" class="btn btn-primary" type="button">+ New</button>
+            </div>
+
+            <!-- Event / Milestone Form -->
+            <form id="event-form" class="editor-card hidden" novalidate>
+              <div class="editor-card-header">
+                <h2 id="event-form-heading" class="editor-card-title">New Event</h2>
+                <button id="close-event-form-btn" class="btn btn-ghost btn-icon" type="button" title="Close editor" aria-label="Close editor">✕</button>
+              </div>
+
+              <div class="form-field">
+                <span class="form-label">Type</span>
+                <div class="segmented-control" role="group" aria-label="Item type">
+                  <button id="type-event-btn" class="seg-btn active" type="button" data-type="event">
+                    <svg width="14" height="8" viewBox="0 0 14 8" aria-hidden="true"><rect x="0" y="1" width="14" height="6" rx="3" fill="currentColor"></rect></svg>
+                    Event (Arc)
+                  </button>
+                  <button id="type-milestone-btn" class="seg-btn" type="button" data-type="milestone">
+                    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><polygon points="5,0 10,5 5,10 0,5" fill="currentColor"></polygon></svg>
+                    Milestone
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="event-title-input">Title</label>
+                <input id="event-title-input" class="form-input" type="text" maxlength="80" placeholder="e.g., Q2 Product Launch" required />
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="event-category-select">Category</label>
+                <select id="event-category-select" class="form-select"></select>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" id="start-week-label" for="event-start-month">Start Week</label>
+                <div class="week-picker-row">
+                  <select id="event-start-month" class="form-select" aria-label="Start month"></select>
+                  <select id="event-start-week" class="form-select" aria-label="Start week of month">
+                    <option value="0">Week 1</option>
+                    <option value="1">Week 2</option>
+                    <option value="2">Week 3</option>
+                    <option value="3">Week 4</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="end-week-group" class="form-field">
+                <label class="form-label" for="event-end-month">End Week (Inclusive)</label>
+                <div class="week-picker-row">
+                  <select id="event-end-month" class="form-select" aria-label="End month"></select>
+                  <select id="event-end-week" class="form-select" aria-label="End week of month">
+                    <option value="0">Week 1</option>
+                    <option value="1">Week 2</option>
+                    <option value="2">Week 3</option>
+                    <option value="3">Week 4</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="event-duration-hint" class="duration-hint"></div>
+
+              <div class="form-field">
+                <label class="form-label" for="event-notes-input">Notes (Optional)</label>
+                <textarea id="event-notes-input" class="form-textarea" maxlength="240" placeholder="Additional context or details…"></textarea>
+              </div>
+
+              <div id="event-form-error" class="form-error" role="alert"></div>
+
+              <div class="form-actions">
+                <button id="delete-event-btn" class="btn btn-danger btn-sm" type="button" style="display: none;">Delete</button>
+                <div class="form-actions-right">
+                  <button id="cancel-event-btn" class="btn btn-sm" type="button">Cancel</button>
+                  <button id="save-event-btn" class="btn btn-primary btn-sm" type="submit">Save</button>
+                </div>
+              </div>
+            </form>
+
+            <!-- Events List -->
+            <div id="events-list" class="item-list" aria-label="List of events and milestones"></div>
+          </div>
+
+          <!-- Categories Tab -->
+          <div id="pane-categories" class="tab-pane" role="tabpanel" aria-labelledby="tab-categories">
+            <div class="panel-toolbar" style="justify-content: space-between;">
+              <span style="font-size: 12.5px; color: var(--text-secondary);">Assign each category a distinct colour.</span>
+              <button id="new-category-btn" class="btn btn-primary" type="button">+ New</button>
+            </div>
+
+            <!-- Category Form -->
+            <form id="category-form" class="editor-card hidden" novalidate>
+              <div class="editor-card-header">
+                <h2 id="category-form-heading" class="editor-card-title">New Category</h2>
+                <button id="close-category-form-btn" class="btn btn-ghost btn-icon" type="button" title="Close category editor" aria-label="Close category editor">✕</button>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="category-name-input">Category Name</label>
+                <input id="category-name-input" class="form-input" type="text" maxlength="40" placeholder="e.g., Product Strategy" required />
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="category-color-hex">Colour</label>
+                <div class="color-input-row">
+                  <input id="category-color-picker" class="color-native-input" type="color" value="#2B6CB0" aria-label="Pick colour" />
+                  <input id="category-color-hex" class="form-input color-hex-input" type="text" maxlength="7" value="#2B6CB0" placeholder="#2B6CB0" />
+                </div>
+                <div id="swatch-grid" class="swatch-grid" aria-label="Preset colours"></div>
+              </div>
+
+              <div id="category-form-error" class="form-error" role="alert"></div>
+
+              <div class="form-actions">
+                <div class="form-actions-right">
+                  <button id="cancel-category-btn" class="btn btn-sm" type="button">Cancel</button>
+                  <button id="save-category-btn" class="btn btn-primary btn-sm" type="submit">Save Category</button>
+                </div>
+              </div>
+            </form>
+
+            <!-- Categories List -->
+            <div id="categories-list" class="item-list" aria-label="List of categories"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div id="calendar-tooltip" class="calendar-tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ======================================================================
+         Constants & Geometry Configuration
+         ====================================================================== */
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const STORAGE_KEY = "circular_calendar_state_v1";
+
+      const MONTHS = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+      ];
+      const MONTHS_SHORT = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+      ];
+
+      const WEEKS_PER_MONTH = 4;
+      const TOTAL_WEEKS = 12 * WEEKS_PER_MONTH; // 48
+      const DEG_PER_WEEK = 360 / TOTAL_WEEKS;   // 7.5°
+      const DEG_PER_MONTH = 360 / 12;           // 30°
+      const START_OFFSET_DEG = -90;             // 12 o'clock = Jan W1
+
+      const CX = 450;
+      const CY = 450;
+      const R_OUTER = 424;
+      const R_MONTH_INNER = 376;
+      const R_WEEK_INNER = 350;
+      const R_FIELD_OUTER = 342;
+      const R_FIELD_INNER = 118;
+      const R_HUB = 104;
+
+      const PRESET_SWATCHES = [
+        "#25637A", "#C85A32", "#3B7A57", "#B8860B",
+        "#6D4C7D", "#2E6F95", "#B5485D", "#4F6D4A",
+        "#D4763B", "#3A5A8C", "#8C5A3C", "#2A8C82",
+        "#8A3B5E", "#5A6B7C", "#A66A2C", "#465775"
+      ];
+
+      /* ======================================================================
+         Default Sample Data
+         ====================================================================== */
+      function createDefaultState() {
+        return {
+          version: 1,
+          title: "Annual Roadmap",
+          year: "2026",
+          categories: [
+            { id: "cat-product", name: "Product", color: "#25637A" },
+            { id: "cat-engineering", name: "Engineering", color: "#3B7A57" },
+            { id: "cat-marketing", name: "Marketing", color: "#C85A32" },
+            { id: "cat-operations", name: "Operations", color: "#B8860B" },
+            { id: "cat-company", name: "Company", color: "#6D4C7D" }
+          ],
+          items: [
+            {
+              id: "ev-1",
+              type: "event",
+              title: "Core Platform v2 Build",
+              categoryId: "cat-engineering",
+              startWeek: 0,  // Jan W1
+              endWeek: 11,   // Mar W4
+              notes: "Architecture upgrade, API migration, and performance benchmarks."
+            },
+            {
+              id: "ev-2",
+              type: "event",
+              title: "Customer Discovery",
+              categoryId: "cat-product",
+              startWeek: 2,  // Jan W3
+              endWeek: 8,    // Mar W1
+              notes: "Interviews across enterprise and mid-market cohorts."
+            },
+            {
+              id: "ms-1",
+              type: "milestone",
+              title: "Annual Kickoff",
+              categoryId: "cat-company",
+              startWeek: 1,  // Jan W2
+              endWeek: 1,
+              notes: "Company-wide alignment and 2026 OKRs."
+            },
+            {
+              id: "ms-2",
+              type: "milestone",
+              title: "v2 Beta Freeze",
+              categoryId: "cat-engineering",
+              startWeek: 11, // Mar W4
+              endWeek: 11,
+              notes: "Feature freeze before external beta rollout."
+            },
+            {
+              id: "ev-3",
+              type: "event",
+              title: "Spring Launch Campaign",
+              categoryId: "cat-marketing",
+              startWeek: 12, // Apr W1
+              endWeek: 18,   // May W3
+              notes: "Press briefing, launch webinar, and partner spotlight."
+            },
+            {
+              id: "ev-4",
+              type: "event",
+              title: "Security & SOC2 Audit",
+              categoryId: "cat-operations",
+              startWeek: 14, // Apr W3
+              endWeek: 22,   // Jun W3
+              notes: "External auditor review and compliance sign-off."
+            },
+            {
+              id: "ms-3",
+              type: "milestone",
+              title: "Public Launch Day",
+              categoryId: "cat-product",
+              startWeek: 15, // Apr W4
+              endWeek: 15,
+              notes: "General availability release."
+            },
+            {
+              id: "ev-5",
+              type: "event",
+              title: "Mobile Companion App",
+              categoryId: "cat-product",
+              startWeek: 20, // Jun W1
+              endWeek: 31,   // Aug W4
+              notes: "iOS and Android companion design and engineering sprint."
+            },
+            {
+              id: "ms-4",
+              type: "milestone",
+              title: "Mid-Year Board Review",
+              categoryId: "cat-company",
+              startWeek: 25, // Jul W2
+              endWeek: 25,
+              notes: "H1 metrics review and H2 budget confirmation."
+            },
+            {
+              id: "ev-6",
+              type: "event",
+              title: "Autumn Conference Tour",
+              categoryId: "cat-marketing",
+              startWeek: 32, // Sep W1
+              endWeek: 39,   // Oct W4
+              notes: "Keynotes and booths across 3 regional industry events."
+            },
+            {
+              id: "ev-7",
+              type: "event",
+              title: "Infrastructure Scaling",
+              categoryId: "cat-engineering",
+              startWeek: 34, // Sep W3
+              endWeek: 42,   // Nov W3
+              notes: "Multi-region failover and load testing for peak season."
+            },
+            {
+              id: "ms-5",
+              type: "milestone",
+              title: "Annual User Summit",
+              categoryId: "cat-marketing",
+              startWeek: 37, // Oct W2
+              endWeek: 37,
+              notes: "Flagship customer summit and roadmap keynote."
+            },
+            {
+              id: "ev-8",
+              type: "event",
+              title: "Year-End Planning & Rollover",
+              categoryId: "cat-operations",
+              startWeek: 44, // Dec W1
+              endWeek: 2,    // Jan W3 (wraps across year boundary)
+              notes: "Annual closeout, budgeting, and next-year transition."
+            },
+            {
+              id: "ms-6",
+              type: "milestone",
+              title: "Year-End All Hands",
+              categoryId: "cat-company",
+              startWeek: 46, // Dec W3
+              endWeek: 46,
+              notes: "Celebration of milestones and Q4 wrap-up."
+            }
+          ]
+        };
+      }
+
+      /* ======================================================================
+         Application State
+         ====================================================================== */
+      let state = loadStateFromStorage();
+      let ui = {
+        activeTab: "events",
+        filterCategoryId: null,
+        searchQuery: "",
+        selectedItemId: null,
+        hoveredItemId: null,
+        editingItemId: null,     // null = creating new (when form open)
+        eventFormOpen: false,
+        eventFormType: "event",
+        editingCategoryId: null, // null = creating new (when form open)
+        categoryFormOpen: false,
+        pendingDeleteCategoryId: null
+      };
+
+      let layoutCache = []; // Computed non-overlapping layout items
+
+      /* ======================================================================
+         DOM References
+         ====================================================================== */
+      const els = {
+        calendarTitleInput: document.getElementById("calendar-title-input"),
+        calendarYearInput: document.getElementById("calendar-year-input"),
+        loadJsonBtn: document.getElementById("load-json-btn"),
+        saveJsonBtn: document.getElementById("save-json-btn"),
+        jsonFileInput: document.getElementById("json-file-input"),
+
+        svg: document.getElementById("calendar-svg"),
+        svgDefs: document.getElementById("svg-defs"),
+        layerBackdrop: document.getElementById("layer-backdrop"),
+        layerGrid: document.getElementById("layer-grid"),
+        layerWeeksInteractive: document.getElementById("layer-weeks-interactive"),
+        layerItems: document.getElementById("layer-items"),
+        layerRingLabels: document.getElementById("layer-ring-labels"),
+        layerCenterHub: document.getElementById("layer-center-hub"),
+        legendPills: document.getElementById("legend-pills"),
+        tooltip: document.getElementById("calendar-tooltip"),
+        toast: document.getElementById("toast"),
+
+        tabEvents: document.getElementById("tab-events"),
+        tabCategories: document.getElementById("tab-categories"),
+        paneEvents: document.getElementById("pane-events"),
+        paneCategories: document.getElementById("pane-categories"),
+        eventsCountBadge: document.getElementById("events-count-badge"),
+        categoriesCountBadge: document.getElementById("categories-count-badge"),
+
+        eventSearchInput: document.getElementById("event-search-input"),
+        newEventBtn: document.getElementById("new-event-btn"),
+        eventForm: document.getElementById("event-form"),
+        eventFormHeading: document.getElementById("event-form-heading"),
+        closeEventFormBtn: document.getElementById("close-event-form-btn"),
+        typeEventBtn: document.getElementById("type-event-btn"),
+        typeMilestoneBtn: document.getElementById("type-milestone-btn"),
+        eventTitleInput: document.getElementById("event-title-input"),
+        eventCategorySelect: document.getElementById("event-category-select"),
+        startWeekLabel: document.getElementById("start-week-label"),
+        eventStartMonth: document.getElementById("event-start-month"),
+        eventStartWeek: document.getElementById("event-start-week"),
+        endWeekGroup: document.getElementById("end-week-group"),
+        eventEndMonth: document.getElementById("event-end-month"),
+        eventEndWeek: document.getElementById("event-end-week"),
+        eventDurationHint: document.getElementById("event-duration-hint"),
+        eventNotesInput: document.getElementById("event-notes-input"),
+        eventFormError: document.getElementById("event-form-error"),
+        deleteEventBtn: document.getElementById("delete-event-btn"),
+        cancelEventBtn: document.getElementById("cancel-event-btn"),
+        eventsList: document.getElementById("events-list"),
+
+        newCategoryBtn: document.getElementById("new-category-btn"),
+        categoryForm: document.getElementById("category-form"),
+        categoryFormHeading: document.getElementById("category-form-heading"),
+        closeCategoryFormBtn: document.getElementById("close-category-form-btn"),
+        categoryNameInput: document.getElementById("category-name-input"),
+        categoryColorPicker: document.getElementById("category-color-picker"),
+        categoryColorHex: document.getElementById("category-color-hex"),
+        swatchGrid: document.getElementById("swatch-grid"),
+        categoryFormError: document.getElementById("category-form-error"),
+        cancelCategoryBtn: document.getElementById("cancel-category-btn"),
+        categoriesList: document.getElementById("categories-list")
+      };
+
+      /* ======================================================================
+         Utility Helpers
+         ====================================================================== */
+      function generateId(prefix) {
+        return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+      }
+
+      function clampWeek(w) {
+        const n = Number(w);
+        if (!Number.isFinite(n)) return 0;
+        return ((Math.floor(n) % TOTAL_WEEKS) + TOTAL_WEEKS) % TOTAL_WEEKS;
+      }
+
+      function toWeekIndex(monthIndex, weekOfMonth) {
+        return clampWeek(Number(monthIndex) * WEEKS_PER_MONTH + Number(weekOfMonth));
+      }
+
+      function fromWeekIndex(weekIndex) {
+        const w = clampWeek(weekIndex);
+        return {
+          month: Math.floor(w / WEEKS_PER_MONTH),
+          week: w % WEEKS_PER_MONTH
+        };
+      }
+
+      function formatWeekShort(weekIndex) {
+        const { month, week } = fromWeekIndex(weekIndex);
+        return MONTHS_SHORT[month] + " W" + (week + 1);
+      }
+
+      function getEventWeekLength(startWeek, endWeek) {
+        const s = clampWeek(startWeek);
+        const e = clampWeek(endWeek);
+        return ((e - s + TOTAL_WEEKS) % TOTAL_WEEKS) + 1;
+      }
+
+      function formatItemSpan(item) {
+        if (item.type === "milestone") {
+          return formatWeekShort(item.startWeek);
+        }
+        const len = getEventWeekLength(item.startWeek, item.endWeek);
+        if (len === 1) {
+          return formatWeekShort(item.startWeek) + " (1 wk)";
+        }
+        return formatWeekShort(item.startWeek) + " → " + formatWeekShort(item.endWeek) + " (" + len + " wks)";
+      }
+
+      function normalizeHexColor(val) {
+        if (typeof val !== "string") return null;
+        const trimmed = val.trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toUpperCase();
+        if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+          const r = trimmed[1], g = trimmed[2], b = trimmed[3];
+          return ("#" + r + r + g + g + b + b).toUpperCase();
+        }
+        return null;
+      }
+
+      function getContrastTextColor(hex) {
+        const clean = normalizeHexColor(hex) || "#25637A";
+        const r = parseInt(clean.slice(1, 3), 16) / 255;
+        const g = parseInt(clean.slice(3, 5), 16) / 255;
+        const b = parseInt(clean.slice(5, 7), 16) / 255;
+        const toLinear = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+        const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+        return luminance > 0.42 ? "#1B1A17" : "#FFFFFF";
+      }
+
+      function getCategoryById(id) {
+        return state.categories.find((c) => c.id === id) || state.categories[0] || { id: "default", name: "Uncategorised", color: "#5E5A52" };
+      }
+
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [key, value] of Object.entries(attrs)) {
+          el.setAttribute(key, String(value));
+        }
+        return el;
+      }
+
+      function polarToCartesian(cx, cy, r, angleDeg) {
+        const rad = (angleDeg * Math.PI) / 180;
+        return {
+          x: cx + r * Math.cos(rad),
+          y: cy + r * Math.sin(rad)
+        };
+      }
+
+      function normalizeDeg(deg) {
+        return ((deg % 360) + 360) % 360;
+      }
+
+      let toastTimer = null;
+      function showToast(message, isError = false) {
+        els.toast.textContent = message;
+        els.toast.className = "toast visible" + (isError ? " error" : "");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove("visible");
+        }, 2800);
+      }
+
+      /* ======================================================================
+         Persistence (LocalStorage + JSON Import/Export)
+         ====================================================================== */
+      function sanitizeStateData(raw) {
+        if (!raw || typeof raw !== "object") {
+          throw new Error("JSON root must be an object.");
+        }
+
+        const rawCategories = Array.isArray(raw.categories) ? raw.categories : [];
+        const categories = [];
+        const seenCatIds = new Set();
+
+        for (const cat of rawCategories) {
+          if (!cat || typeof cat !== "object") continue;
+          const name = typeof cat.name === "string" ? cat.name.trim().slice(0, 40) : "";
+          if (!name) continue;
+          let id = typeof cat.id === "string" && cat.id.trim() ? cat.id.trim() : generateId("cat");
+          while (seenCatIds.has(id)) id = generateId("cat");
+          seenCatIds.add(id);
+          const color = normalizeHexColor(cat.color) || PRESET_SWATCHES[categories.length % PRESET_SWATCHES.length];
+          categories.push({ id, name, color });
+        }
+
+        if (categories.length === 0) {
+          categories.push({ id: "cat-general", name: "General", color: "#25637A" });
+          seenCatIds.add("cat-general");
+        }
+
+        const fallbackCatId = categories[0].id;
+        const rawItems = Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.events) ? raw.events : []);
+        const items = [];
+        const seenItemIds = new Set();
+
+        for (const item of rawItems) {
+          if (!item || typeof item !== "object") continue;
+          const title = typeof item.title === "string" ? item.title.trim().slice(0, 80) : "";
+          if (!title) continue;
+          let id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : generateId("item");
+          while (seenItemIds.has(id)) id = generateId("item");
+          seenItemIds.add(id);
+
+          const type = item.type === "milestone" ? "milestone" : "event";
+          const categoryId = seenCatIds.has(item.categoryId) ? item.categoryId : fallbackCatId;
+
+          let startWeek = 0;
+          if (item.startWeek !== undefined) {
+            startWeek = clampWeek(item.startWeek);
+          } else if (item.week !== undefined) {
+            startWeek = clampWeek(item.week);
+          }
+
+          let endWeek = startWeek;
+          if (type === "event" && item.endWeek !== undefined) {
+            endWeek = clampWeek(item.endWeek);
+          }
+
+          const notes = typeof item.notes === "string" ? item.notes.trim().slice(0, 240) : "";
+
+          items.push({ id, type, title, categoryId, startWeek, endWeek, notes });
+        }
+
+        return {
+          version: 1,
+          title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, 40) : "Annual Roadmap",
+          year: typeof raw.year === "string" || typeof raw.year === "number" ? String(raw.year).trim().slice(0, 10) : String(new Date().getFullYear()),
+          categories,
+          items
+        };
+      }
+
+      function loadStateFromStorage() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            return sanitizeStateData(JSON.parse(saved));
+          }
+        } catch (err) {
+          console.warn("Could not restore saved calendar state:", err);
+        }
+        return createDefaultState();
+      }
+
+      function saveStateToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn("Could not persist calendar state:", err);
+        }
+      }
+
+      function exportToJsonFile() {
+        const payload = {
+          version: 1,
+          title: state.title,
+          year: state.year,
+          categories: state.categories,
+          items: state.items
+        };
+        const json = JSON.stringify(payload, null, 2);
+        const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const safeSlug = (state.title || "circular-calendar")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+        const safeYear = (state.year || "").replace(/[^a-z0-9]+/gi, "");
+        const filename = (safeSlug || "circular-calendar") + (safeYear ? "-" + safeYear : "") + ".json";
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("Saved " + filename);
+      }
+
+      function importFromJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            state = sanitizeStateData(parsed);
+            ui.filterCategoryId = null;
+            ui.selectedItemId = null;
+            ui.hoveredItemId = null;
+            ui.editingItemId = null;
+            ui.editingCategoryId = null;
+            ui.eventFormOpen = false;
+            ui.categoryFormOpen = false;
+            ui.pendingDeleteCategoryId = null;
+            els.eventForm.classList.add("hidden");
+            els.categoryForm.classList.add("hidden");
+            saveStateToStorage();
+            renderAll();
+            showToast("Loaded " + state.items.length + " items across " + state.categories.length + " categories");
+          } catch (err) {
+            showToast("Invalid JSON file: " + err.message, true);
+          }
+        };
+        reader.onerror = () => {
+          showToast("Failed to read file.", true);
+        };
+        reader.readAsText(file);
+      }
+
+      /* ======================================================================
+         Non-Overlapping Concentric Track Packing Algorithm
+         ====================================================================== */
+
+      /**
+       * Converts a continuous angular interval [startDeg, endDeg] (with span <= 360)
+       * into one or two normalized intervals within [0, 360].
+       */
+      function splitNormalizedIntervals(startDeg, endDeg) {
+        const span = endDeg - startDeg;
+        if (span >= 359.999) {
+          return [[0, 360]];
+        }
+        const s = normalizeDeg(startDeg);
+        const e = s + span;
+        if (e <= 360) {
+          return [[s, e]];
+        }
+        return [[s, 360], [0, e - 360]];
+      }
+
+      function intervalsOverlap(listA, listB) {
+        const EPS = 1e-4;
+        for (let i = 0; i < listA.length; i++) {
+          const [a0, a1] = listA[i];
+          for (let j = 0; j < listB.length; j++) {
+            const [b0, b1] = listB[j];
+            if (a0 < b1 - EPS && b0 < a1 - EPS) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      /**
+       * Computes track radii, arc heights, diamond sizes, and assigns every
+       * event and milestone to a concentric track such that NO two shapes
+       * can ever overlap radially or angularly.
+       */
+      function computeNonOverlappingLayout(items) {
+        if (items.length === 0) {
+          return { placements: [], trackCount: 0, trackStep: 0, trackRadii: [] };
+        }
+
+        const availableDepth = R_FIELD_OUTER - R_FIELD_INNER; // 224px
+        const MAX_TRACK_STEP = 34;
+
+        // Sort items for optimal packing: longer events first, then start week, then milestones
+        const sorted = [...items].sort((a, b) => {
+          const lenA = a.type === "milestone" ? 0 : getEventWeekLength(a.startWeek, a.endWeek);
+          const lenB = b.type === "milestone" ? 0 : getEventWeekLength(b.startWeek, b.endWeek);
+          if (lenB !== lenA) return lenB - lenA;
+          if (a.startWeek !== b.startWeek) return a.startWeek - b.startWeek;
+          return a.title.localeCompare(b.title);
+        });
+
+        // Fixed-point iteration: radius depends on track count, and angular width
+        // of diamonds (in degrees) depends on track radius. Converges in 2-3 passes.
+        let capacity = Math.max(1, Math.min(6, items.length));
+        let finalResult = null;
+
+        for (let pass = 0; pass < 10; pass++) {
+          const trackStep = Math.min(MAX_TRACK_STEP, availableDepth / capacity);
+          const arcThickness = Math.max(4.5, Math.min(22, trackStep * 0.68));
+          const diamondRadialHalf = Math.max(3.8, Math.min(11.5, trackStep * 0.42));
+          const diamondTangentialHalf = diamondRadialHalf * 0.92;
+
+          // Compute exact center radius for any track index t (outer -> inner)
+          const getTrackRadius = (t) => {
+            const r = R_FIELD_OUTER - trackStep * (t + 0.5);
+            return Math.max(R_FIELD_INNER + trackStep * 0.5, r);
+          };
+
+          const tracks = []; // tracks[t] = array of occupied angular interval arrays
+          const placements = [];
+
+          for (const item of sorted) {
+            let assignedTrack = -1;
+            let assignedIntervals = null;
+            let assignedGeometry = null;
+
+            for (let t = 0; ; t++) {
+              if (!tracks[t]) tracks[t] = [];
+              const rMid = getTrackRadius(t);
+
+              // Minimum visual clearance between neighboring items on the same track (in degrees)
+              const gapPx = Math.max(3, Math.min(5, trackStep * 0.16));
+              const gapDeg = (gapPx / rMid) * (180 / Math.PI);
+
+              let collisionIntervals;
+              let geom;
+
+              if (item.type === "milestone") {
+                const centerAngle = item.startWeek * DEG_PER_WEEK + DEG_PER_WEEK / 2; // relative to 0° = Jan W1
+                // Exact angular half-width covered by the diamond + visual margin
+                const visualHalfRad = Math.asin(Math.min(0.95, (diamondTangentialHalf + gapPx * 0.7) / rMid));
+                const visualHalfDeg = (visualHalfRad * 180) / Math.PI;
+                // Reserve at least half a week or the diamond's full visual width, whichever is larger
+                const reserveHalfDeg = Math.max(DEG_PER_WEEK / 2, visualHalfDeg);
+                collisionIntervals = splitNormalizedIntervals(centerAngle - reserveHalfDeg, centerAngle + reserveHalfDeg);
+                geom = {
+                  centerAngleDeg: START_OFFSET_DEG + centerAngle,
+                  rMid,
+                  diamondRadialHalf,
+                  diamondTangentialHalf
+                };
+              } else {
+                const weekLen = getEventWeekLength(item.startWeek, item.endWeek);
+                const fullYear = weekLen >= TOTAL_WEEKS;
+                if (fullYear) {
+                  collisionIntervals = [[0, 360]];
+                  geom = {
+                    fullYear: true,
+                    startAngleDeg: START_OFFSET_DEG,
+                    endAngleDeg: START_OFFSET_DEG + 360,
+                    rMid,
+                    rOut: rMid + arcThickness / 2,
+                    rIn: rMid - arcThickness / 2,
+                    arcThickness,
+                    weekLen
+                  };
+                } else {
+                  const rawStart = item.startWeek * DEG_PER_WEEK;
+                  const rawEnd = rawStart + weekLen * DEG_PER_WEEK;
+                  // Inset drawn arc slightly on both ends so back-to-back weeks have a crisp visual gap
+                  const drawInsetDeg = Math.min(DEG_PER_WEEK * 0.18, Math.max(0.55, gapDeg * 0.55));
+                  const drawStart = rawStart + drawInsetDeg;
+                  const drawEnd = rawEnd - drawInsetDeg;
+
+                  // Collision span covers the exact full week interval [rawStart, rawEnd]
+                  // so back-to-back weeks (e.g. W1..W4 and W5..W8) can cleanly share a track
+                  // with a guaranteed 2*drawInsetDeg >= gapDeg visual gap!
+                  collisionIntervals = splitNormalizedIntervals(rawStart, rawEnd);
+                  geom = {
+                    fullYear: false,
+                    startAngleDeg: START_OFFSET_DEG + drawStart,
+                    endAngleDeg: START_OFFSET_DEG + drawEnd,
+                    rMid,
+                    rOut: rMid + arcThickness / 2,
+                    rIn: rMid - arcThickness / 2,
+                    arcThickness,
+                    weekLen
+                  };
+                }
+              }
+
+              // Check collision against every item already on track t
+              let collides = false;
+              for (let k = 0; k < tracks[t].length; k++) {
+                if (intervalsOverlap(collisionIntervals, tracks[t][k])) {
+                  collides = true;
+                  break;
+                }
+              }
+
+              if (!collides) {
+                assignedTrack = t;
+                assignedIntervals = collisionIntervals;
+                assignedGeometry = geom;
+                tracks[t].push(collisionIntervals);
+                break;
+              }
+            }
+
+            placements.push({
+              item,
+              track: assignedTrack,
+              ...assignedGeometry
+            });
+          }
+
+          const usedTracks = tracks.length;
+          const trackRadii = Array.from({ length: usedTracks }, (_, t) => getTrackRadius(t));
+          finalResult = { placements, trackCount: usedTracks, trackStep, trackRadii };
+
+          if (usedTracks === capacity) {
+            break;
+          }
+          // Adjust capacity to match actual needed tracks and recompute exact radii
+          capacity = usedTracks;
+        }
+
+        return finalResult;
+      }
+
+      /* ======================================================================
+         SVG Geometry Builders
+         ====================================================================== */
+      function buildAnnularSectorPath(cx, cy, rIn, rOut, startDeg, endDeg) {
+        const sweep = endDeg - startDeg;
+        const largeArc = sweep > 180 ? 1 : 0;
+        const p1 = polarToCartesian(cx, cy, rOut, startDeg);
+        const p2 = polarToCartesian(cx, cy, rOut, endDeg);
+        const p3 = polarToCartesian(cx, cy, rIn, endDeg);
+        const p4 = polarToCartesian(cx, cy, rIn, startDeg);
+
+        return [
+          `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+          `A ${rOut.toFixed(2)} ${rOut.toFixed(2)} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+          `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+          `A ${rIn.toFixed(2)} ${rIn.toFixed(2)} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+          "Z"
+        ].join(" ");
+      }
+
+      function buildFullAnnulusPath(cx, cy, rIn, rOut) {
+        // Two 180° arcs outer clockwise, two 180° arcs inner counter-clockwise (evenodd)
+        return [
+          `M ${(cx).toFixed(2)} ${(cy - rOut).toFixed(2)}`,
+          `A ${rOut.toFixed(2)} ${rOut.toFixed(2)} 0 1 1 ${(cx).toFixed(2)} ${(cy + rOut).toFixed(2)}`,
+          `A ${rOut.toFixed(2)} ${rOut.toFixed(2)} 0 1 1 ${(cx).toFixed(2)} ${(cy - rOut).toFixed(2)}`,
+          `M ${(cx).toFixed(2)} ${(cy - rIn).toFixed(2)}`,
+          `A ${rIn.toFixed(2)} ${rIn.toFixed(2)} 0 1 0 ${(cx).toFixed(2)} ${(cy + rIn).toFixed(2)}`,
+          `A ${rIn.toFixed(2)} ${rIn.toFixed(2)} 0 1 0 ${(cx).toFixed(2)} ${(cy - rIn).toFixed(2)}`,
+          "Z"
+        ].join(" ");
+      }
+
+      /**
+       * Builds a textPath arc along radius r that automatically flips direction
+       * when centered in the lower half of the circle so labels always read upright.
+       */
+      function buildUprightTextArcPath(cx, cy, r, startDeg, endDeg) {
+        const sweep = endDeg - startDeg;
+        const midDeg = normalizeDeg(startDeg + sweep / 2);
+        const isBottomHalf = midDeg > 0 && midDeg < 180;
+        const largeArc = sweep > 180 ? 1 : 0;
+
+        if (isBottomHalf) {
+          const pStart = polarToCartesian(cx, cy, r, endDeg);
+          const pEnd = polarToCartesian(cx, cy, r, startDeg);
+          return `M ${pStart.x.toFixed(2)} ${pStart.y.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${largeArc} 0 ${pEnd.x.toFixed(2)} ${pEnd.y.toFixed(2)}`;
+        } else {
+          const pStart = polarToCartesian(cx, cy, r, startDeg);
+          const pEnd = polarToCartesian(cx, cy, r, endDeg);
+          return `M ${pStart.x.toFixed(2)} ${pStart.y.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${largeArc} 1 ${pEnd.x.toFixed(2)} ${pEnd.y.toFixed(2)}`;
+        }
+      }
+
+      function truncateToArcLength(text, arcLenPx, fontSize) {
+        const usablePx = arcLenPx - 14;
+        if (usablePx < fontSize * 2.2) return "";
+        const approxCharWidth = fontSize * 0.58;
+        const maxChars = Math.floor(usablePx / approxCharWidth);
+        if (maxChars < 3) return "";
+        if (text.length <= maxChars) return text;
+        return text.slice(0, Math.max(2, maxChars - 1)).trimEnd() + "…";
+      }
+
+      /* ======================================================================
+         SVG Calendar Rendering
+         ====================================================================== */
+      function renderStaticDialStructure() {
+        els.layerBackdrop.replaceChildren();
+        els.layerGrid.replaceChildren();
+        els.layerWeeksInteractive.replaceChildren();
+        els.layerRingLabels.replaceChildren();
+
+        // Outer soft shadow ring and paper base
+        els.layerBackdrop.appendChild(svgEl("circle", {
+          cx: CX, cy: CY, r: R_OUTER + 6,
+          fill: "none",
+          stroke: "#E7E2D8",
+          "stroke-width": 1
+        }));
+
+        els.layerBackdrop.appendChild(svgEl("circle", {
+          cx: CX, cy: CY, r: R_OUTER,
+          fill: "#FFFFFF",
+          stroke: "#D4CEC2",
+          "stroke-width": 1.5
+        }));
+
+        // Alternating subtle month wedges across the calendar field & month header
+        for (let m = 0; m < 12; m++) {
+          const a0 = START_OFFSET_DEG + m * DEG_PER_MONTH;
+          const a1 = a0 + DEG_PER_MONTH;
+          if (m % 2 === 1) {
+            els.layerBackdrop.appendChild(svgEl("path", {
+              d: buildAnnularSectorPath(CX, CY, R_HUB, R_OUTER, a0, a1),
+              fill: "#FAF8F4"
+            }));
+          }
+          // Subtle header band tint
+          els.layerBackdrop.appendChild(svgEl("path", {
+            d: buildAnnularSectorPath(CX, CY, R_MONTH_INNER, R_OUTER, a0, a1),
+            fill: m % 2 === 0 ? "#F4F1EA" : "#ECE8DF"
+          }));
+        }
+
+        // Week band subtle ring
+        els.layerBackdrop.appendChild(svgEl("circle", {
+          cx: CX, cy: CY, r: R_MONTH_INNER,
+          fill: "none",
+          stroke: "#D4CEC2",
+          "stroke-width": 1.2
+        }));
+        els.layerBackdrop.appendChild(svgEl("circle", {
+          cx: CX, cy: CY, r: R_WEEK_INNER,
+          fill: "none",
+          stroke: "#D4CEC2",
+          "stroke-width": 1.2
+        }));
+
+        // Radial grid lines for 48 weeks and 12 months
+        for (let w = 0; w < TOTAL_WEEKS; w++) {
+          const angle = START_OFFSET_DEG + w * DEG_PER_WEEK;
+          const isMonthBoundary = w % WEEKS_PER_MONTH === 0;
+          const outerR = isMonthBoundary ? R_OUTER : R_MONTH_INNER;
+          const innerR = R_HUB;
+          const pOut = polarToCartesian(CX, CY, outerR, angle);
+          const pIn = polarToCartesian(CX, CY, innerR, angle);
+
+          els.layerGrid.appendChild(svgEl("line", {
+            x1: pIn.x.toFixed(2),
+            y1: pIn.y.toFixed(2),
+            x2: pOut.x.toFixed(2),
+            y2: pOut.y.toFixed(2),
+            stroke: isMonthBoundary ? "#CFC8BA" : "#ECE8E0",
+            "stroke-width": isMonthBoundary ? 1.25 : 0.85,
+            "stroke-dasharray": isMonthBoundary ? "none" : "2 3"
+          }));
+
+          // Crisp short tick inside the week ring for non-month week boundaries
+          if (!isMonthBoundary) {
+            const pWOut = polarToCartesian(CX, CY, R_MONTH_INNER, angle);
+            const pWIn = polarToCartesian(CX, CY, R_WEEK_INNER, angle);
+            els.layerGrid.appendChild(svgEl("line", {
+              x1: pWIn.x.toFixed(2),
+              y1: pWIn.y.toFixed(2),
+              x2: pWOut.x.toFixed(2),
+              y2: pWOut.y.toFixed(2),
+              stroke: "#DDD7CB",
+              "stroke-width": 0.9
+            }));
+          }
+
+          // Interactive clickable week wedge in the week ring (click to add item on this week)
+          const a0 = START_OFFSET_DEG + w * DEG_PER_WEEK;
+          const a1 = a0 + DEG_PER_WEEK;
+          const wedge = svgEl("path", {
+            d: buildAnnularSectorPath(CX, CY, R_WEEK_INNER, R_MONTH_INNER, a0, a1),
+            fill: "transparent",
+            class: "week-wedge",
+            "data-week": w
+          });
+          const titleEl = svgEl("title");
+          titleEl.textContent = "Click to add event or milestone on " + formatWeekShort(w);
+          wedge.appendChild(titleEl);
+          wedge.addEventListener("click", () => openNewEventForWeek(w));
+          els.layerWeeksInteractive.appendChild(wedge);
+
+          // Week number label (1..4) in week ring
+          const midAngle = a0 + DEG_PER_WEEK / 2;
+          const labelPos = polarToCartesian(CX, CY, (R_MONTH_INNER + R_WEEK_INNER) / 2, midAngle);
+          const normMid = normalizeDeg(midAngle);
+          const rotation = (normMid > 0 && normMid < 180) ? midAngle - 90 : midAngle + 90;
+          const weekLabel = svgEl("text", {
+            x: labelPos.x.toFixed(2),
+            y: labelPos.y.toFixed(2),
+            "text-anchor": "middle",
+            "dominant-baseline": "central",
+            fill: "#7A7468",
+            "font-size": "9.5",
+            "font-weight": "600",
+            "pointer-events": "none",
+            transform: `rotate(${rotation.toFixed(2)} ${labelPos.x.toFixed(2)} ${labelPos.y.toFixed(2)})`
+          });
+          weekLabel.textContent = "W" + ((w % WEEKS_PER_MONTH) + 1);
+          els.layerRingLabels.appendChild(weekLabel);
+        }
+
+        // Curved upright Month labels around the outer ring
+        const rMonthText = (R_OUTER + R_MONTH_INNER) / 2;
+        for (let m = 0; m < 12; m++) {
+          const a0 = START_OFFSET_DEG + m * DEG_PER_MONTH + 1.5;
+          const a1 = START_OFFSET_DEG + (m + 1) * DEG_PER_MONTH - 1.5;
+          const pathId = "month-label-path-" + m;
+          const labelPath = svgEl("path", {
+            id: pathId,
+            d: buildUprightTextArcPath(CX, CY, rMonthText, a0, a1)
+          });
+          els.svgDefs.appendChild(labelPath);
+
+          const text = svgEl("text", {
+            fill: "#2A2824",
+            "font-size": "12.5",
+            "font-weight": "700",
+            "letter-spacing": "0.11em",
+            "text-anchor": "middle",
+            "dominant-baseline": "central",
+            "pointer-events": "none"
+          });
+          const textPath = svgEl("textPath", {
+            href: "#" + pathId,
+            startOffset: "50%"
+          });
+          textPath.textContent = MONTHS[m].toUpperCase();
+          text.appendChild(textPath);
+          els.layerRingLabels.appendChild(text);
+        }
+
+        // Subtle 12 o'clock year-start marker triangle at top of outer ring
+        const topY = CY - R_OUTER;
+        els.layerRingLabels.appendChild(svgEl("polygon", {
+          points: `${CX},${topY - 2} ${CX - 5},${topY - 10} ${CX + 5},${topY - 10}`,
+          fill: "#1F4E5F",
+          opacity: "0.8"
+        }));
+      }
+
+      function renderCalendarItems() {
+        // Remove previous dynamic arc textPath definitions (keep static month-label-path-*)
+        Array.from(els.svgDefs.querySelectorAll(".dynamic-arc-path")).forEach((n) => n.remove());
+        els.layerItems.replaceChildren();
+        els.layerCenterHub.replaceChildren();
+
+        // Filter items if a category filter is active?
+        // Actually, keep layout stable across ALL items so tracks don't jump around,
+        // and visually dim non-matching categories when a legend filter is toggled!
+        const layout = computeNonOverlappingLayout(state.items);
+        layoutCache = layout.placements;
+
+        // Subtle concentric track guide circles for architectural clarity
+        for (const rTrack of layout.trackRadii) {
+          els.layerItems.appendChild(svgEl("circle", {
+            cx: CX,
+            cy: CY,
+            r: rTrack.toFixed(2),
+            fill: "none",
+            stroke: "#F0ECE4",
+            "stroke-width": 0.9,
+            "pointer-events": "none"
+          }));
+        }
+
+        // Render each item (Events first, then Milestones on top for crisp visual hierarchy)
+        const orderedPlacements = [
+          ...layout.placements.filter((p) => p.item.type === "event"),
+          ...layout.placements.filter((p) => p.item.type === "milestone")
+        ];
+
+        for (const p of orderedPlacements) {
+          const item = p.item;
+          const cat = getCategoryById(item.categoryId);
+          const group = svgEl("g", {
+            class: "cal-item",
+            "data-item-id": item.id,
+            "data-category-id": item.categoryId,
+            tabindex: "0",
+            role: "button",
+            "aria-label": `${item.title} (${item.type === "milestone" ? "Milestone" : "Event"}, ${formatItemSpan(item)}, ${cat.name})`
+          });
+
+          if (item.type === "milestone") {
+            const pos = polarToCartesian(CX, CY, p.rMid, p.centerAngleDeg);
+            const rot = p.centerAngleDeg + 90;
+            const dr = p.diamondRadialHalf;
+            const dt = p.diamondTangentialHalf;
+            const pts = `0,${(-dr).toFixed(2)} ${dt.toFixed(2)},0 0,${dr.toFixed(2)} ${(-dt).toFixed(2)},0`;
+
+            const dmGroup = svgEl("g", {
+              transform: `translate(${pos.x.toFixed(2)} ${pos.y.toFixed(2)}) rotate(${rot.toFixed(2)})`
+            });
+
+            // Selection halo diamond
+            const ringScale = 1.38;
+            const ringPts = `0,${(-dr * ringScale).toFixed(2)} ${(dt * ringScale).toFixed(2)},0 0,${(dr * ringScale).toFixed(2)} ${(-dt * ringScale).toFixed(2)},0`;
+            dmGroup.appendChild(svgEl("polygon", {
+              points: ringPts,
+              fill: "none",
+              stroke: "#1B1A17",
+              "stroke-width": 2,
+              class: "item-selection-ring"
+            }));
+
+            // Main milestone diamond
+            dmGroup.appendChild(svgEl("polygon", {
+              points: pts,
+              fill: cat.color,
+              stroke: "#FFFFFF",
+              "stroke-width": 1.8,
+              "stroke-linejoin": "round",
+              class: "item-shape"
+            }));
+
+            // Inner crisp specular highlight facet
+            if (dr >= 6) {
+              const innerScale = 0.38;
+              const innerPts = `0,${(-dr * innerScale).toFixed(2)} ${(dt * innerScale).toFixed(2)},0 0,${(dr * innerScale).toFixed(2)} ${(-dt * innerScale).toFixed(2)},0`;
+              dmGroup.appendChild(svgEl("polygon", {
+                points: innerPts,
+                fill: "#FFFFFF",
+                opacity: "0.35",
+                "pointer-events": "none"
+              }));
+            }
+
+            group.appendChild(dmGroup);
+          } else {
+            // Event Arc
+            const dPath = p.fullYear
+              ? buildFullAnnulusPath(CX, CY, p.rIn, p.rOut)
+              : buildAnnularSectorPath(CX, CY, p.rIn, p.rOut, p.startAngleDeg, p.endAngleDeg);
+
+            // Selection outline path
+            const selPath = p.fullYear
+              ? buildFullAnnulusPath(CX, CY, p.rIn - 2, p.rOut + 2)
+              : buildAnnularSectorPath(CX, CY, p.rIn - 2, p.rOut + 2, p.startAngleDeg - 0.35, p.endAngleDeg + 0.35);
+
+            group.appendChild(svgEl("path", {
+              d: selPath,
+              fill: "none",
+              stroke: "#1B1A17",
+              "stroke-width": 2,
+              class: "item-selection-ring"
+            }));
+
+            group.appendChild(svgEl("path", {
+              d: dPath,
+              fill: cat.color,
+              "fill-rule": p.fullYear ? "evenodd" : "nonzero",
+              stroke: "#FFFFFF",
+              "stroke-width": 1.1,
+              "stroke-linejoin": "round",
+              class: "item-shape"
+            }));
+
+            // Curved text label strictly inside the arc ribbon
+            if (p.arcThickness >= 10) {
+              const fontSize = Math.max(8.5, Math.min(11.5, p.arcThickness * 0.56));
+              const textStartDeg = p.fullYear ? -140 : p.startAngleDeg;
+              const textEndDeg = p.fullYear ? -40 : p.endAngleDeg;
+              const sweepRad = ((textEndDeg - textStartDeg) * Math.PI) / 180;
+              const arcLenPx = sweepRad * p.rMid;
+              const labelText = truncateToArcLength(item.title, arcLenPx, fontSize);
+
+              if (labelText) {
+                const pathId = "arc-text-" + item.id;
+                els.svgDefs.appendChild(svgEl("path", {
+                  id: pathId,
+                  class: "dynamic-arc-path",
+                  d: buildUprightTextArcPath(CX, CY, p.rMid, textStartDeg, textEndDeg)
+                }));
+
+                const textEl = svgEl("text", {
+                  class: "arc-label",
+                  fill: getContrastTextColor(cat.color),
+                  "font-size": fontSize.toFixed(1),
+                  "text-anchor": "middle",
+                  "dominant-baseline": "central"
+                });
+                const tp = svgEl("textPath", {
+                  href: "#" + pathId,
+                  startOffset: "50%"
+                });
+                tp.textContent = labelText;
+                textEl.appendChild(tp);
+                group.appendChild(textEl);
+              }
+            }
+          }
+
+          // Pointer & keyboard interactions
+          group.addEventListener("mouseenter", (evt) => {
+            ui.hoveredItemId = item.id;
+            updateHighlightStates();
+            showTooltip(item, evt.clientX, evt.clientY);
+          });
+          group.addEventListener("mousemove", (evt) => {
+            positionTooltip(evt.clientX, evt.clientY);
+          });
+          group.addEventListener("mouseleave", () => {
+            ui.hoveredItemId = null;
+            updateHighlightStates();
+            hideTooltip();
+          });
+          group.addEventListener("click", (evt) => {
+            evt.stopPropagation();
+            selectAndEditItem(item.id);
+          });
+          group.addEventListener("keydown", (evt) => {
+            if (evt.key === "Enter" || evt.key === " ") {
+              evt.preventDefault();
+              selectAndEditItem(item.id);
+            }
+          });
+
+          els.layerItems.appendChild(group);
+        }
+
+        renderCenterHub();
+        updateHighlightStates();
+      }
+
+      function renderCenterHub() {
+        els.layerCenterHub.replaceChildren();
+
+        els.layerCenterHub.appendChild(svgEl("circle", {
+          cx: CX, cy: CY, r: R_HUB,
+          fill: "#FFFFFF",
+          stroke: "#D4CEC2",
+          "stroke-width": 1.5
+        }));
+
+        els.layerCenterHub.appendChild(svgEl("circle", {
+          cx: CX, cy: CY, r: R_HUB - 7,
+          fill: "none",
+          stroke: "#EFECE5",
+          "stroke-width": 1
+        }));
+
+        const yearText = svgEl("text", {
+          x: CX,
+          y: CY - 14,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: "#1B1A17",
+          "font-size": "32",
+          "font-weight": "700",
+          "letter-spacing": "-0.02em"
+        });
+        yearText.textContent = state.year || "2026";
+        els.layerCenterHub.appendChild(yearText);
+
+        const titleStr = (state.title || "Circular Calendar").trim();
+        const displayTitle = titleStr.length > 20 ? titleStr.slice(0, 19) + "…" : titleStr;
+        const titleText = svgEl("text", {
+          x: CX,
+          y: CY + 14,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: "#5E5A52",
+          "font-size": "12",
+          "font-weight": "600"
+        });
+        titleText.textContent = displayTitle;
+        els.layerCenterHub.appendChild(titleText);
+
+        const eventCount = state.items.filter((i) => i.type === "event").length;
+        const milestoneCount = state.items.filter((i) => i.type === "milestone").length;
+        const statsText = svgEl("text", {
+          x: CX,
+          y: CY + 36,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: "#8B8579",
+          "font-size": "10.5",
+          "font-weight": "550"
+        });
+        statsText.textContent = `${eventCount} event${eventCount === 1 ? "" : "s"} · ${milestoneCount} milestone${milestoneCount === 1 ? "" : "s"}`;
+        els.layerCenterHub.appendChild(statsText);
+      }
+
+      function updateHighlightStates() {
+        const activeId = ui.hoveredItemId || ui.selectedItemId;
+        const hasFilter = Boolean(ui.filterCategoryId);
+
+        els.layerItems.querySelectorAll(".cal-item").forEach((node) => {
+          const id = node.getAttribute("data-item-id");
+          const catId = node.getAttribute("data-category-id");
+          const isSelected = id === ui.selectedItemId;
+          const isActive = id === activeId;
+          const matchesFilter = !hasFilter || catId === ui.filterCategoryId;
+
+          node.classList.toggle("selected", isSelected);
+          node.classList.toggle("active", isActive);
+
+          const shouldDim = (!matchesFilter && !isActive) || (Boolean(ui.hoveredItemId) && id !== ui.hoveredItemId);
+          node.classList.toggle("dimmed", shouldDim);
+        });
+      }
+
+      /* ======================================================================
+         Floating Tooltip
+         ====================================================================== */
+      function showTooltip(item, clientX, clientY) {
+        const cat = getCategoryById(item.categoryId);
+        els.tooltip.replaceChildren();
+
+        const header = document.createElement("div");
+        header.className = "tooltip-header";
+        const swatch = document.createElement("span");
+        swatch.className = "tooltip-swatch" + (item.type === "milestone" ? " diamond" : "");
+        swatch.style.backgroundColor = cat.color;
+        const title = document.createElement("span");
+        title.className = "tooltip-title";
+        title.textContent = item.title;
+        header.append(swatch, title);
+
+        const meta = document.createElement("div");
+        meta.className = "tooltip-meta";
+        const typeLabel = item.type === "milestone" ? "Milestone" : "Event";
+        meta.textContent = `${typeLabel} · ${cat.name} · ${formatItemSpan(item)}`;
+
+        els.tooltip.append(header, meta);
+
+        if (item.notes) {
+          const notes = document.createElement("div");
+          notes.className = "tooltip-notes";
+          notes.textContent = item.notes;
+          els.tooltip.appendChild(notes);
+        }
+
+        els.tooltip.setAttribute("aria-hidden", "false");
+        els.tooltip.classList.add("visible");
+        positionTooltip(clientX, clientY);
+      }
+
+      function positionTooltip(clientX, clientY) {
+        const pad = 16;
+        const rect = els.tooltip.getBoundingClientRect();
+        let left = clientX + pad;
+        let top = clientY + pad;
+
+        if (left + rect.width > window.innerWidth - 12) {
+          left = clientX - rect.width - pad;
+        }
+        if (top + rect.height > window.innerHeight - 12) {
+          top = clientY - rect.height - pad;
+        }
+        left = Math.max(12, left);
+        top = Math.max(12, top);
+
+        els.tooltip.style.left = left + "px";
+        els.tooltip.style.top = top + "px";
+      }
+
+      function hideTooltip() {
+        els.tooltip.classList.remove("visible");
+        els.tooltip.setAttribute("aria-hidden", "true");
+      }
+
+      /* ======================================================================
+         Legend Pills & Sidebar Rendering
+         ====================================================================== */
+      function renderLegendPills() {
+        els.legendPills.replaceChildren();
+
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "legend-pill" + (ui.filterCategoryId === null ? " active" : "");
+        allBtn.textContent = "All";
+        allBtn.addEventListener("click", () => {
+          ui.filterCategoryId = null;
+          renderLegendPills();
+          renderEventsList();
+          updateHighlightStates();
+        });
+        els.legendPills.appendChild(allBtn);
+
+        for (const cat of state.categories) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "legend-pill" + (ui.filterCategoryId === cat.id ? " active" : "");
+          const dot = document.createElement("span");
+          dot.className = "legend-swatch";
+          dot.style.backgroundColor = cat.color;
+          const label = document.createElement("span");
+          label.textContent = cat.name;
+          btn.append(dot, label);
+          btn.addEventListener("click", () => {
+            ui.filterCategoryId = ui.filterCategoryId === cat.id ? null : cat.id;
+            renderLegendPills();
+            renderEventsList();
+            updateHighlightStates();
+          });
+          els.legendPills.appendChild(btn);
+        }
+      }
+
+      function populateCategorySelect() {
+        const currentVal = els.eventCategorySelect.value;
+        els.eventCategorySelect.replaceChildren();
+        for (const cat of state.categories) {
+          const opt = document.createElement("option");
+          opt.value = cat.id;
+          opt.textContent = cat.name;
+          els.eventCategorySelect.appendChild(opt);
+        }
+        if (state.categories.some((c) => c.id === currentVal)) {
+          els.eventCategorySelect.value = currentVal;
+        }
+      }
+
+      function renderEventsList() {
+        els.eventsCountBadge.textContent = String(state.items.length);
+        els.eventsList.replaceChildren();
+
+        const q = ui.searchQuery.trim().toLowerCase();
+        const filtered = state.items
+          .filter((item) => {
+            if (ui.filterCategoryId && item.categoryId !== ui.filterCategoryId) return false;
+            if (!q) return true;
+            const cat = getCategoryById(item.categoryId);
+            return (
+              item.title.toLowerCase().includes(q) ||
+              item.notes.toLowerCase().includes(q) ||
+              cat.name.toLowerCase().includes(q) ||
+              formatItemSpan(item).toLowerCase().includes(q)
+            );
+          })
+          .sort((a, b) => {
+            if (a.startWeek !== b.startWeek) return a.startWeek - b.startWeek;
+            if (a.type !== b.type) return a.type === "milestone" ? -1 : 1;
+            return a.title.localeCompare(b.title);
+          });
+
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = state.items.length === 0
+            ? "No events or milestones yet. Click “+ New” or click any week on the calendar."
+            : "No items match your current filter.";
+          els.eventsList.appendChild(empty);
+          return;
+        }
+
+        for (const item of filtered) {
+          const cat = getCategoryById(item.categoryId);
+          const card = document.createElement("div");
+          card.className = "list-card" + (ui.selectedItemId === item.id ? " selected" : "");
+
+          const main = document.createElement("div");
+          main.className = "list-card-main";
+
+          const glyphWrap = document.createElement("div");
+          glyphWrap.className = "item-glyph";
+          const glyph = document.createElement("span");
+          glyph.className = item.type === "milestone" ? "glyph-diamond" : "glyph-arc";
+          glyph.style.backgroundColor = cat.color;
+          glyphWrap.appendChild(glyph);
+
+          const textWrap = document.createElement("div");
+          textWrap.className = "list-card-text";
+
+          const title = document.createElement("div");
+          title.className = "list-card-title";
+          title.textContent = item.title;
+
+          const sub = document.createElement("div");
+          sub.className = "list-card-sub";
+          sub.textContent = `${formatItemSpan(item)} · ${cat.name}`;
+
+          textWrap.append(title, sub);
+          main.append(glyphWrap, textWrap);
+
+          const actions = document.createElement("div");
+          actions.className = "list-card-actions";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn btn-ghost btn-sm";
+          editBtn.textContent = "Edit";
+          editBtn.addEventListener("click", (evt) => {
+            evt.stopPropagation();
+            selectAndEditItem(item.id);
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-ghost btn-icon";
+          delBtn.title = "Delete " + item.title;
+          delBtn.setAttribute("aria-label", "Delete " + item.title);
+          delBtn.textContent = "✕";
+          delBtn.addEventListener("click", (evt) => {
+            evt.stopPropagation();
+            deleteItemById(item.id);
+          });
+
+          actions.append(editBtn, delBtn);
+          card.append(main, actions);
+
+          card.addEventListener("mouseenter", () => {
+            ui.hoveredItemId = item.id;
+            updateHighlightStates();
+          });
+          card.addEventListener("mouseleave", () => {
+            ui.hoveredItemId = null;
+            updateHighlightStates();
+          });
+          card.addEventListener("click", () => {
+            selectAndEditItem(item.id);
+          });
+
+          els.eventsList.appendChild(card);
+        }
+      }
+
+      function renderCategoriesList() {
+        els.categoriesCountBadge.textContent = String(state.categories.length);
+        els.categoriesList.replaceChildren();
+
+        for (const cat of state.categories) {
+          const usedCount = state.items.filter((i) => i.categoryId === cat.id).length;
+          const card = document.createElement("div");
+          card.className = "cat-card";
+
+          const row = document.createElement("div");
+          row.className = "cat-card-row";
+
+          const info = document.createElement("div");
+          info.className = "cat-card-info";
+
+          const swatch = document.createElement("span");
+          swatch.className = "cat-swatch-lg";
+          swatch.style.backgroundColor = cat.color;
+
+          const textWrap = document.createElement("div");
+          textWrap.style.minWidth = "0";
+          const name = document.createElement("div");
+          name.className = "cat-name";
+          name.textContent = cat.name;
+          const meta = document.createElement("div");
+          meta.className = "cat-meta";
+          meta.textContent = `${cat.color} · ${usedCount} item${usedCount === 1 ? "" : "s"}`;
+          textWrap.append(name, meta);
+
+          info.append(swatch, textWrap);
+
+          const actions = document.createElement("div");
+          actions.style.display = "flex";
+          actions.style.gap = "4px";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn btn-sm";
+          editBtn.textContent = "Edit";
+          editBtn.addEventListener("click", () => openEditCategoryForm(cat.id));
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-danger btn-sm";
+          delBtn.textContent = "Delete";
+          delBtn.disabled = state.categories.length <= 1;
+          delBtn.title = state.categories.length <= 1 ? "At least one category is required" : "Delete category";
+          delBtn.addEventListener("click", () => requestDeleteCategory(cat.id));
+
+          actions.append(editBtn, delBtn);
+          row.append(info, actions);
+          card.appendChild(row);
+
+          // Inline reassignment confirmation if this category is in use and pending deletion
+          if (ui.pendingDeleteCategoryId === cat.id) {
+            const others = state.categories.filter((c) => c.id !== cat.id);
+            const box = document.createElement("div");
+            box.className = "cat-reassign-box";
+
+            const msg = document.createElement("div");
+            msg.textContent = `Reassign ${usedCount} item${usedCount === 1 ? "" : "s"} from “${cat.name}” to:`;
+
+            const select = document.createElement("select");
+            select.className = "form-select";
+            for (const other of others) {
+              const opt = document.createElement("option");
+              opt.value = other.id;
+              opt.textContent = other.name;
+              select.appendChild(opt);
+            }
+
+            const btnRow = document.createElement("div");
+            btnRow.style.display = "flex";
+            btnRow.style.justifyContent = "flex-end";
+            btnRow.style.gap = "6px";
+
+            const cancelBtn = document.createElement("button");
+            cancelBtn.type = "button";
+            cancelBtn.className = "btn btn-sm";
+            cancelBtn.textContent = "Cancel";
+            cancelBtn.addEventListener("click", () => {
+              ui.pendingDeleteCategoryId = null;
+              renderCategoriesList();
+            });
+
+            const confirmBtn = document.createElement("button");
+            confirmBtn.type = "button";
+            confirmBtn.className = "btn btn-danger btn-sm";
+            confirmBtn.textContent = "Reassign & Delete";
+            confirmBtn.addEventListener("click", () => {
+              deleteCategoryAndReassign(cat.id, select.value);
+            });
+
+            btnRow.append(cancelBtn, confirmBtn);
+            box.append(msg, select, btnRow);
+            card.appendChild(box);
+          }
+
+          els.categoriesList.appendChild(card);
+        }
+      }
+
+      function renderAll() {
+        els.calendarTitleInput.value = state.title;
+        els.calendarYearInput.value = state.year;
+        populateCategorySelect();
+        renderCalendarItems();
+        renderLegendPills();
+        renderEventsList();
+        renderCategoriesList();
+      }
+
+      /* ======================================================================
+         Tabs & Form Workflows
+         ====================================================================== */
+      function switchTab(tabName) {
+        ui.activeTab = tabName;
+        const isEvents = tabName === "events";
+        els.tabEvents.classList.toggle("active", isEvents);
+        els.tabEvents.setAttribute("aria-selected", String(isEvents));
+        els.tabCategories.classList.toggle("active", !isEvents);
+        els.tabCategories.setAttribute("aria-selected", String(!isEvents));
+        els.paneEvents.classList.toggle("active", isEvents);
+        els.paneCategories.classList.toggle("active", !isEvents);
+      }
+
+      function setEventFormType(type) {
+        ui.eventFormType = type === "milestone" ? "milestone" : "event";
+        const isMilestone = ui.eventFormType === "milestone";
+        els.typeEventBtn.classList.toggle("active", !isMilestone);
+        els.typeMilestoneBtn.classList.toggle("active", isMilestone);
+        els.endWeekGroup.style.display = isMilestone ? "none" : "flex";
+        els.startWeekLabel.textContent = isMilestone ? "Milestone Week" : "Start Week";
+        updateDurationHint();
+      }
+
+      function updateDurationHint() {
+        const startW = toWeekIndex(els.eventStartMonth.value, els.eventStartWeek.value);
+        if (ui.eventFormType === "milestone") {
+          els.eventDurationHint.textContent = "Diamond placed on " + formatWeekShort(startW);
+          return;
+        }
+        const endW = toWeekIndex(els.eventEndMonth.value, els.eventEndWeek.value);
+        const len = getEventWeekLength(startW, endW);
+        const wraps = endW < startW;
+        let text = `${len} week${len === 1 ? "" : "s"} (${formatWeekShort(startW)} → ${formatWeekShort(endW)})`;
+        if (wraps) text += " · wraps year-end";
+        els.eventDurationHint.textContent = text;
+      }
+
+      function openNewEventForWeek(weekIndex = 0) {
+        switchTab("events");
+        ui.selectedItemId = null;
+        ui.editingItemId = null;
+        ui.eventFormOpen = true;
+
+        const { month, week } = fromWeekIndex(weekIndex);
+        const endParts = fromWeekIndex(clampWeek(weekIndex + 3));
+
+        els.eventFormHeading.textContent = "New Event / Milestone";
+        els.eventTitleInput.value = "";
+        els.eventCategorySelect.value = ui.filterCategoryId || (state.categories[0] ? state.categories[0].id : "");
+        els.eventStartMonth.value = String(month);
+        els.eventStartWeek.value = String(week);
+        els.eventEndMonth.value = String(endParts.month);
+        els.eventEndWeek.value = String(endParts.week);
+        els.eventNotesInput.value = "";
+        els.deleteEventBtn.style.display = "none";
+        els.eventFormError.classList.remove("visible");
+
+        setEventFormType("event");
+        els.eventForm.classList.remove("hidden");
+        renderEventsList();
+        updateHighlightStates();
+        els.eventTitleInput.focus();
+      }
+
+      function selectAndEditItem(itemId) {
+        const item = state.items.find((i) => i.id === itemId);
+        if (!item) return;
+
+        switchTab("events");
+        ui.selectedItemId = item.id;
+        ui.editingItemId = item.id;
+        ui.eventFormOpen = true;
+
+        const startParts = fromWeekIndex(item.startWeek);
+        const endParts = fromWeekIndex(item.endWeek);
+
+        els.eventFormHeading.textContent = item.type === "milestone" ? "Edit Milestone" : "Edit Event";
+        els.eventTitleInput.value = item.title;
+        els.eventCategorySelect.value = item.categoryId;
+        els.eventStartMonth.value = String(startParts.month);
+        els.eventStartWeek.value = String(startParts.week);
+        els.eventEndMonth.value = String(endParts.month);
+        els.eventEndWeek.value = String(endParts.week);
+        els.eventNotesInput.value = item.notes || "";
+        els.deleteEventBtn.style.display = "inline-flex";
+        els.eventFormError.classList.remove("visible");
+
+        setEventFormType(item.type);
+        els.eventForm.classList.remove("hidden");
+        renderEventsList();
+        updateHighlightStates();
+      }
+
+      function closeEventForm() {
+        ui.eventFormOpen = false;
+        ui.editingItemId = null;
+        ui.selectedItemId = null;
+        els.eventForm.classList.add("hidden");
+        els.eventFormError.classList.remove("visible");
+        renderEventsList();
+        updateHighlightStates();
+      }
+
+      function handleSaveEventForm(evt) {
+        evt.preventDefault();
+        const title = els.eventTitleInput.value.trim();
+        if (!title) {
+          els.eventFormError.textContent = "Please enter a title.";
+          els.eventFormError.classList.add("visible");
+          els.eventTitleInput.focus();
+          return;
+        }
+
+        const type = ui.eventFormType;
+        const categoryId = els.eventCategorySelect.value || state.categories[0].id;
+        const startWeek = toWeekIndex(els.eventStartMonth.value, els.eventStartWeek.value);
+        const endWeek = type === "milestone"
+          ? startWeek
+          : toWeekIndex(els.eventEndMonth.value, els.eventEndWeek.value);
+        const notes = els.eventNotesInput.value.trim();
+
+        if (ui.editingItemId) {
+          const idx = state.items.findIndex((i) => i.id === ui.editingItemId);
+          if (idx !== -1) {
+            state.items[idx] = { ...state.items[idx], type, title, categoryId, startWeek, endWeek, notes };
+            showToast("Updated “" + title + "”");
+          }
+        } else {
+          const newItem = {
+            id: generateId(type === "milestone" ? "ms" : "ev"),
+            type,
+            title,
+            categoryId,
+            startWeek,
+            endWeek,
+            notes
+          };
+          state.items.push(newItem);
+          showToast("Added “" + title + "”");
+        }
+
+        saveStateToStorage();
+        closeEventForm();
+        renderAll();
+      }
+
+      function deleteItemById(itemId) {
+        const item = state.items.find((i) => i.id === itemId);
+        if (!item) return;
+        state.items = state.items.filter((i) => i.id !== itemId);
+        if (ui.editingItemId === itemId || ui.selectedItemId === itemId) {
+          ui.eventFormOpen = false;
+          ui.editingItemId = null;
+          ui.selectedItemId = null;
+          els.eventForm.classList.add("hidden");
+        }
+        if (ui.hoveredItemId === itemId) {
+          ui.hoveredItemId = null;
+          hideTooltip();
+        }
+        saveStateToStorage();
+        renderAll();
+        showToast("Deleted “" + item.title + "”");
+      }
+
+      /* ======================================================================
+         Category Management Workflows
+         ====================================================================== */
+      function renderSwatchGrid(selectedHex) {
+        els.swatchGrid.replaceChildren();
+        const normalized = normalizeHexColor(selectedHex);
+        for (const hex of PRESET_SWATCHES) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "swatch-btn" + (normalized === hex ? " selected" : "");
+          btn.style.backgroundColor = hex;
+          btn.title = hex;
+          btn.setAttribute("aria-label", "Select colour " + hex);
+          btn.addEventListener("click", () => {
+            els.categoryColorPicker.value = hex;
+            els.categoryColorHex.value = hex;
+            renderSwatchGrid(hex);
+          });
+          els.swatchGrid.appendChild(btn);
+        }
+      }
+
+      function openNewCategoryForm() {
+        switchTab("categories");
+        ui.editingCategoryId = null;
+        ui.categoryFormOpen = true;
+        ui.pendingDeleteCategoryId = null;
+
+        // Pick a preset colour not yet used if available
+        const usedColors = new Set(state.categories.map((c) => c.color.toUpperCase()));
+        const nextColor = PRESET_SWATCHES.find((c) => !usedColors.has(c)) || PRESET_SWATCHES[0];
+
+        els.categoryFormHeading.textContent = "New Category";
+        els.categoryNameInput.value = "";
+        els.categoryColorPicker.value = nextColor;
+        els.categoryColorHex.value = nextColor;
+        els.categoryFormError.classList.remove("visible");
+        renderSwatchGrid(nextColor);
+        els.categoryForm.classList.remove("hidden");
+        els.categoryNameInput.focus();
+      }
+
+      function openEditCategoryForm(categoryId) {
+        const cat = state.categories.find((c) => c.id === categoryId);
+        if (!cat) return;
+        switchTab("categories");
+        ui.editingCategoryId = cat.id;
+        ui.categoryFormOpen = true;
+        ui.pendingDeleteCategoryId = null;
+
+        els.categoryFormHeading.textContent = "Edit Category";
+        els.categoryNameInput.value = cat.name;
+        els.categoryColorPicker.value = cat.color;
+        els.categoryColorHex.value = cat.color;
+        els.categoryFormError.classList.remove("visible");
+        renderSwatchGrid(cat.color);
+        els.categoryForm.classList.remove("hidden");
+        els.categoryNameInput.focus();
+      }
+
+      function closeCategoryForm() {
+        ui.categoryFormOpen = false;
+        ui.editingCategoryId = null;
+        els.categoryForm.classList.add("hidden");
+        els.categoryFormError.classList.remove("visible");
+      }
+
+      function handleSaveCategoryForm(evt) {
+        evt.preventDefault();
+        const name = els.categoryNameInput.value.trim();
+        const color = normalizeHexColor(els.categoryColorHex.value) || normalizeHexColor(els.categoryColorPicker.value);
+
+        if (!name) {
+          els.categoryFormError.textContent = "Please enter a category name.";
+          els.categoryFormError.classList.add("visible");
+          els.categoryNameInput.focus();
+          return;
+        }
+        if (!color) {
+          els.categoryFormError.textContent = "Please enter a valid hex colour (e.g., #25637A).";
+          els.categoryFormError.classList.add("visible");
+          els.categoryColorHex.focus();
+          return;
+        }
+
+        if (ui.editingCategoryId) {
+          const cat = state.categories.find((c) => c.id === ui.editingCategoryId);
+          if (cat) {
+            cat.name = name;
+            cat.color = color;
+            showToast("Updated category “" + name + "”");
+          }
+        } else {
+          state.categories.push({
+            id: generateId("cat"),
+            name,
+            color
+          });
+          showToast("Added category “" + name + "”");
+        }
+
+        saveStateToStorage();
+        closeCategoryForm();
+        renderAll();
+      }
+
+      function requestDeleteCategory(categoryId) {
+        if (state.categories.length <= 1) {
+          showToast("At least one category is required.", true);
+          return;
+        }
+        const usedCount = state.items.filter((i) => i.categoryId === categoryId).length;
+        if (usedCount === 0) {
+          deleteCategoryAndReassign(categoryId, null);
+        } else {
+          ui.pendingDeleteCategoryId = ui.pendingDeleteCategoryId === categoryId ? null : categoryId;
+          renderCategoriesList();
+        }
+      }
+
+      function deleteCategoryAndReassign(categoryId, targetCategoryId) {
+        const cat = state.categories.find((c) => c.id === categoryId);
+        if (!cat || state.categories.length <= 1) return;
+
+        if (targetCategoryId) {
+          for (const item of state.items) {
+            if (item.categoryId === categoryId) {
+              item.categoryId = targetCategoryId;
+            }
+          }
+        }
+
+        state.categories = state.categories.filter((c) => c.id !== categoryId);
+        if (ui.filterCategoryId === categoryId) ui.filterCategoryId = null;
+        if (ui.editingCategoryId === categoryId) closeCategoryForm();
+        ui.pendingDeleteCategoryId = null;
+
+        saveStateToStorage();
+        renderAll();
+        showToast("Deleted category “" + cat.name + "”");
+      }
+
+      /* ======================================================================
+         Initialization & Event Listeners
+         ====================================================================== */
+      function populateMonthSelects() {
+        for (const select of [els.eventStartMonth, els.eventEndMonth]) {
+          select.replaceChildren();
+          MONTHS.forEach((monthName, idx) => {
+            const opt = document.createElement("option");
+            opt.value = String(idx);
+            opt.textContent = monthName;
+            select.appendChild(opt);
+          });
+        }
+      }
+
+      function bindEvents() {
+        // Header metadata live editing
+        els.calendarTitleInput.addEventListener("input", () => {
+          state.title = els.calendarTitleInput.value;
+          saveStateToStorage();
+          renderCenterHub();
+        });
+        els.calendarYearInput.addEventListener("input", () => {
+          state.year = els.calendarYearInput.value;
+          saveStateToStorage();
+          renderCenterHub();
+        });
+
+        // Save / Load JSON
+        els.saveJsonBtn.addEventListener("click", exportToJsonFile);
+        els.loadJsonBtn.addEventListener("click", () => {
+          els.jsonFileInput.value = "";
+          els.jsonFileInput.click();
+        });
+        els.jsonFileInput.addEventListener("change", (evt) => {
+          const file = evt.target.files && evt.target.files[0];
+          if (file) importFromJsonFile(file);
+        });
+
+        // Tabs
+        els.tabEvents.addEventListener("click", () => switchTab("events"));
+        els.tabCategories.addEventListener("click", () => switchTab("categories"));
+
+        // Event search & form controls
+        els.eventSearchInput.addEventListener("input", () => {
+          ui.searchQuery = els.eventSearchInput.value;
+          renderEventsList();
+        });
+        els.newEventBtn.addEventListener("click", () => openNewEventForWeek(0));
+        els.closeEventFormBtn.addEventListener("click", closeEventForm);
+        els.cancelEventBtn.addEventListener("click", closeEventForm);
+        els.typeEventBtn.addEventListener("click", () => setEventFormType("event"));
+        els.typeMilestoneBtn.addEventListener("click", () => setEventFormType("milestone"));
+        els.eventStartMonth.addEventListener("change", updateDurationHint);
+        els.eventStartWeek.addEventListener("change", updateDurationHint);
+        els.eventEndMonth.addEventListener("change", updateDurationHint);
+        els.eventEndWeek.addEventListener("change", updateDurationHint);
+        els.eventForm.addEventListener("submit", handleSaveEventForm);
+        els.deleteEventBtn.addEventListener("click", () => {
+          if (ui.editingItemId) deleteItemById(ui.editingItemId);
+        });
+
+        // Category form controls
+        els.newCategoryBtn.addEventListener("click", openNewCategoryForm);
+        els.closeCategoryFormBtn.addEventListener("click", closeCategoryForm);
+        els.cancelCategoryBtn.addEventListener("click", closeCategoryForm);
+        els.categoryForm.addEventListener("submit", handleSaveCategoryForm);
+
+        els.categoryColorPicker.addEventListener("input", () => {
+          const hex = els.categoryColorPicker.value.toUpperCase();
+          els.categoryColorHex.value = hex;
+          renderSwatchGrid(hex);
+        });
+        els.categoryColorHex.addEventListener("input", () => {
+          const normalized = normalizeHexColor(els.categoryColorHex.value);
+          if (normalized) {
+            els.categoryColorPicker.value = normalized;
+            renderSwatchGrid(normalized);
+          }
+        });
+
+        // Clicking empty SVG space clears selection
+        els.svg.addEventListener("click", (evt) => {
+          if (evt.target === els.svg || evt.target.closest("#layer-backdrop") || evt.target.closest("#layer-center-hub")) {
+            if (ui.selectedItemId && !ui.eventFormOpen) {
+              ui.selectedItemId = null;
+              renderEventsList();
+              updateHighlightStates();
+            }
+          }
+        });
+
+        // Escape key closes open form
+        document.addEventListener("keydown", (evt) => {
+          if (evt.key === "Escape") {
+            if (ui.eventFormOpen) closeEventForm();
+            if (ui.categoryFormOpen) closeCategoryForm();
+          }
+        });
+      }
+
+      // Bootstrap
+      populateMonthSelects();
+      renderStaticDialStructure();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
