@@ -1987,7 +1987,7 @@
                   ? item.title.slice(0, maxLabelChars - 1).trimEnd() + "…"
                   : item.title;
                 const labelGapPx = 6;
-                const estTextWidthPx = labelText.length * labelFontSize * 0.61 + 10;
+                const estTextWidthPx = labelText.length * labelFontSize * 0.66 + 14;
                 const labelGapDeg = (labelGapPx / rMid) * (180 / Math.PI);
                 const labelTextDeg = (estTextWidthPx / rMid) * (180 / Math.PI);
                 const totalLabelDeg = labelGapDeg + labelTextDeg;
@@ -2334,8 +2334,9 @@
           els.layerRingLabels.appendChild(weekLabel);
         }
 
-        // Curved Month labels around the outer ring — base always facing centre
-        const rMonthText = (R_OUTER + R_MONTH_INNER) / 2;
+        // Curved Month labels around the outer ring — base always facing centre, radially centred
+        const monthFontSize = 12.5;
+        const rMonthText = (R_OUTER + R_MONTH_INNER) / 2 - monthFontSize * 0.36;
         for (let m = 0; m < 12; m++) {
           const a0 = START_OFFSET_DEG + m * DEG_PER_MONTH + 1.5;
           const a1 = START_OFFSET_DEG + (m + 1) * DEG_PER_MONTH - 1.5;
@@ -2348,11 +2349,11 @@
 
           const text = svgEl("text", {
             fill: "#2A2824",
-            "font-size": "12.5",
+            "font-size": String(monthFontSize),
             "font-weight": "700",
             "letter-spacing": "0.11em",
             "text-anchor": "middle",
-            "dominant-baseline": "central",
+            "dominant-baseline": "alphabetic",
             "pointer-events": "none"
           });
           const textPath = svgEl("textPath", {
@@ -2529,10 +2530,11 @@
 
             group.appendChild(dmGroup);
 
-            // Non-overlapping curved side label right beside the milestone diamond (base facing centre)
+            // Non-overlapping curved side label right beside the milestone diamond (base facing centre, radially centred)
             if (p.labelText) {
               const pathId = "ms-label-" + item.id;
-              const labelPathD = buildClockwiseTextArcPath(CX, CY, p.rMid, p.labelStartDeg, p.labelEndDeg);
+              const rMsText = p.rMid - p.labelFontSize * 0.34;
+              const labelPathD = buildClockwiseTextArcPath(CX, CY, rMsText, p.labelStartDeg, p.labelEndDeg);
 
               els.svgDefs.appendChild(svgEl("path", {
                 id: pathId,
@@ -2548,7 +2550,7 @@
                 fill: "#2A2824",
                 "font-size": p.labelFontSize.toFixed(1),
                 "text-anchor": anchor,
-                "dominant-baseline": "central"
+                "dominant-baseline": "alphabetic"
               });
               const msTp = svgEl("textPath", {
                 href: "#" + pathId,
@@ -2587,13 +2589,14 @@
               class: "item-shape"
             }));
 
-            // Curved text label strictly inside the arc ribbon (base facing centre)
+            // Curved text label strictly inside the arc ribbon (base facing centre, radially centred)
             if (p.arcThickness >= 10) {
               const fontSize = Math.max(8.5, Math.min(11.5, p.arcThickness * 0.56));
               const textStartDeg = p.fullYear ? -140 : p.startAngleDeg;
               const textEndDeg = p.fullYear ? -40 : p.endAngleDeg;
+              const rArcText = p.rMid - fontSize * 0.34;
               const sweepRad = ((textEndDeg - textStartDeg) * Math.PI) / 180;
-              const arcLenPx = sweepRad * p.rMid;
+              const arcLenPx = sweepRad * rArcText;
               const labelText = truncateToArcLength(item.title, arcLenPx, fontSize);
 
               if (labelText) {
@@ -2601,7 +2604,7 @@
                 els.svgDefs.appendChild(svgEl("path", {
                   id: pathId,
                   class: "dynamic-arc-path",
-                  d: buildClockwiseTextArcPath(CX, CY, p.rMid, textStartDeg, textEndDeg)
+                  d: buildClockwiseTextArcPath(CX, CY, rArcText, textStartDeg, textEndDeg)
                 }));
 
                 const textEl = svgEl("text", {
@@ -2609,7 +2612,7 @@
                   fill: getContrastTextColor(cat.color),
                   "font-size": fontSize.toFixed(1),
                   "text-anchor": "middle",
-                  "dominant-baseline": "central"
+                  "dominant-baseline": "alphabetic"
                 });
                 const tp = svgEl("textPath", {
                   href: "#" + pathId,
