@@ -166,6 +166,18 @@
       box-shadow: 0 0 0 2px rgba(201, 51, 51, 0.2);
     }
 
+    .toggle-lock-btn.active {
+      border-color: #d6b984;
+      background: #fdf7eb;
+      color: #7c5210;
+    }
+
+    .btn-clear-confirm {
+      background: var(--danger) !important;
+      border-color: var(--danger) !important;
+      color: #ffffff !important;
+    }
+
     /* Buttons */
     .btn {
       display: inline-flex;
@@ -183,6 +195,23 @@
       cursor: pointer;
       transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.08s;
       white-space: nowrap;
+    }
+
+    .btn:disabled,
+    .inline-meta-input:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn:disabled:hover {
+      background: var(--bg-surface);
+      border-color: var(--border-strong);
+      transform: none;
+    }
+
+    .btn-primary:disabled:hover {
+      background: var(--accent);
+      border-color: var(--accent);
     }
 
     .btn:hover {
@@ -363,6 +392,23 @@
 
     .resize-handle:hover {
       filter: drop-shadow(0 1px 4px rgba(27, 26, 23, 0.35));
+    }
+
+    .cal-item.dragging-item .item-shape {
+      filter: drop-shadow(0 6px 14px rgba(27, 26, 23, 0.34));
+    }
+
+    body.is-locked .cal-item,
+    body.is-locked .week-wedge {
+      cursor: default;
+    }
+
+    body.is-locked .week-wedge:hover {
+      fill: transparent;
+    }
+
+    body.is-locked .resize-handle {
+      display: none !important;
     }
 
     .drag-readout {
@@ -1133,6 +1179,26 @@
           <span class="toggle-today-dot" aria-hidden="true"></span>
           Today
         </button>
+        <button id="toggle-lock-btn" class="btn toggle-lock-btn" type="button" aria-pressed="false" title="Lock calendar to prevent edits">
+          <svg id="lock-icon-unlocked" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+          </svg>
+          <svg id="lock-icon-locked" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: none;">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span id="toggle-lock-label">Lock</span>
+        </button>
+        <button id="clear-calendar-btn" class="btn btn-danger" type="button" title="Clear all events, milestones, and custom categories">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
+          <span id="clear-calendar-label">Clear</span>
+        </button>
         <input id="json-file-input" type="file" accept=".json,application/json" class="sr-only" />
         <button id="load-json-btn" class="btn" type="button" title="Load calendar data from a JSON file">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1400,6 +1466,7 @@
           version: 1,
           title: "Annual Calendar",
           showToday: true,
+          locked: false,
           categories: [
             { id: "cat-product", name: "Product", color: "#25637A" },
             { id: "cat-engineering", name: "Engineering", color: "#3B7A57" },
@@ -1557,9 +1624,12 @@
       };
 
       let layoutCache = []; // Computed non-overlapping layout items
+      let lastComputedLayout = null;
       let activeDrag = null;
       let suppressNextClick = false;
       let inlineRenameItemId = null;
+      let clearConfirmPending = false;
+      let clearConfirmTimer = null;
 
       /* ======================================================================
          DOM References
@@ -1567,6 +1637,12 @@
       const els = {
         calendarTitleInput: document.getElementById("calendar-title-input"),
         toggleTodayBtn: document.getElementById("toggle-today-btn"),
+        toggleLockBtn: document.getElementById("toggle-lock-btn"),
+        lockIconUnlocked: document.getElementById("lock-icon-unlocked"),
+        lockIconLocked: document.getElementById("lock-icon-locked"),
+        toggleLockLabel: document.getElementById("toggle-lock-label"),
+        clearCalendarBtn: document.getElementById("clear-calendar-btn"),
+        clearCalendarLabel: document.getElementById("clear-calendar-label"),
         loadJsonBtn: document.getElementById("load-json-btn"),
         saveJsonBtn: document.getElementById("save-json-btn"),
         jsonFileInput: document.getElementById("json-file-input"),
@@ -1798,6 +1874,7 @@
           version: 1,
           title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, 40) : "Annual Calendar",
           showToday: raw.showToday === undefined ? true : Boolean(raw.showToday),
+          locked: Boolean(raw.locked),
           categories,
           items
         };
@@ -1828,6 +1905,7 @@
           version: 1,
           title: state.title,
           showToday: state.showToday,
+          locked: state.locked,
           categories: state.categories,
           items: state.items
         };
@@ -2441,20 +2519,92 @@
         els.layerToday.appendChild(g);
       }
 
+      function buildFrozenDragLayout(frozenLayout, dragItemId) {
+        const trackStep = frozenLayout.trackStep || 34;
+        const placements = frozenLayout.placements.map((orig) => {
+          if (orig.item.id !== dragItemId) {
+            const liveItem = state.items.find((i) => i.id === orig.item.id) || orig.item;
+            return { ...orig, item: liveItem };
+          }
+          const item = state.items.find((i) => i.id === dragItemId) || orig.item;
+          const rMid = orig.rMid;
+          const gapPx = Math.max(3, Math.min(5, trackStep * 0.16));
+          const gapDeg = (gapPx / rMid) * (180 / Math.PI);
+
+          if (item.type === "milestone") {
+            const centerAngle = item.startWeek * DEG_PER_WEEK + DEG_PER_WEEK / 2;
+            const visualHalfRad = Math.asin(Math.min(0.95, (orig.diamondTangentialHalf + gapPx * 0.7) / rMid));
+            const visualHalfDeg = (visualHalfRad * 180) / Math.PI;
+            const reserveHalfDeg = Math.max(DEG_PER_WEEK * 0.52, visualHalfDeg);
+            const labelGapPx = 6;
+            const estTextWidthPx = (orig.labelText || "").length * orig.labelFontSize * 0.66 + 14;
+            const labelGapDeg = (labelGapPx / rMid) * (180 / Math.PI);
+            const totalLabelDeg = labelGapDeg + (estTextWidthPx / rMid) * (180 / Math.PI);
+            const isCw = orig.labelSide !== "ccw";
+
+            return {
+              ...orig,
+              item,
+              centerAngleDeg: START_OFFSET_DEG + centerAngle,
+              labelStartDeg: isCw
+                ? START_OFFSET_DEG + centerAngle + visualHalfDeg + labelGapDeg * 0.6
+                : START_OFFSET_DEG + centerAngle - reserveHalfDeg - totalLabelDeg,
+              labelEndDeg: isCw
+                ? START_OFFSET_DEG + centerAngle + reserveHalfDeg + totalLabelDeg
+                : START_OFFSET_DEG + centerAngle - visualHalfDeg - labelGapDeg * 0.6
+            };
+          } else {
+            const weekLen = getEventWeekLength(item.startWeek, item.endWeek);
+            const fullYear = weekLen >= TOTAL_WEEKS;
+            if (fullYear) {
+              return {
+                ...orig,
+                item,
+                fullYear: true,
+                startAngleDeg: START_OFFSET_DEG,
+                endAngleDeg: START_OFFSET_DEG + 360,
+                weekLen
+              };
+            }
+            const rawStart = item.startWeek * DEG_PER_WEEK;
+            const rawEnd = rawStart + weekLen * DEG_PER_WEEK;
+            const drawInsetDeg = Math.min(DEG_PER_WEEK * 0.18, Math.max(0.55, gapDeg * 0.55));
+            return {
+              ...orig,
+              item,
+              fullYear: false,
+              startAngleDeg: START_OFFSET_DEG + rawStart + drawInsetDeg,
+              endAngleDeg: START_OFFSET_DEG + rawEnd - drawInsetDeg,
+              weekLen
+            };
+          }
+        });
+        return { ...frozenLayout, placements };
+      }
+
       function renderCalendarItems() {
         // Remove previous dynamic arc textPath definitions (keep static month-label-path-*)
         Array.from(els.svgDefs.querySelectorAll(".dynamic-arc-path")).forEach((n) => n.remove());
         els.layerItems.replaceChildren();
         els.layerCenterHub.replaceChildren();
 
-        // Filter items if a category filter is active?
-        // Actually, keep layout stable across ALL items so tracks don't jump around,
-        // and visually dim non-matching categories when a legend filter is toggled!
-        const layout = computeNonOverlappingLayout(state.items);
+        // During interactive drag/resize, keep all radial distances frozen so items
+        // can overlap smoothly until release, then rearrange on pointerup.
+        const isFrozenDrag = Boolean(activeDrag && activeDrag.kind === "item" && activeDrag.moved && activeDrag.frozenLayout);
+        const layout = isFrozenDrag
+          ? buildFrozenDragLayout(activeDrag.frozenLayout, activeDrag.itemId)
+          : computeNonOverlappingLayout(state.items);
+
+        if (!isFrozenDrag) {
+          lastComputedLayout = layout;
+        }
         layoutCache = layout.placements;
 
-        // Subtle concentric track guide circles for architectural clarity
-        for (const rTrack of layout.trackRadii) {
+        // Subtle concentric track guide circles (also shown on an empty calendar so it looks crisp and never collapses)
+        const guideRadii = layout.trackRadii.length > 0
+          ? layout.trackRadii
+          : [162, 212, 262, 312];
+        for (const rTrack of guideRadii) {
           els.layerItems.appendChild(svgEl("circle", {
             cx: CX,
             cy: CY,
@@ -2466,17 +2616,19 @@
           }));
         }
 
-        // Render each item (Events first, then Milestones on top for crisp visual hierarchy)
+        // Render each item (Events first, Milestones on top, and actively dragged item topmost)
+        const draggingId = isFrozenDrag ? activeDrag.itemId : null;
         const orderedPlacements = [
-          ...layout.placements.filter((p) => p.item.type === "event"),
-          ...layout.placements.filter((p) => p.item.type === "milestone")
+          ...layout.placements.filter((p) => p.item.type === "event" && p.item.id !== draggingId),
+          ...layout.placements.filter((p) => p.item.type === "milestone" && p.item.id !== draggingId),
+          ...layout.placements.filter((p) => p.item.id === draggingId)
         ];
 
         for (const p of orderedPlacements) {
           const item = p.item;
           const cat = getCategoryById(item.categoryId);
           const group = svgEl("g", {
-            class: "cal-item",
+            class: "cal-item" + (item.id === draggingId ? " dragging-item" : ""),
             "data-item-id": item.id,
             "data-category-id": item.categoryId,
             tabindex: "0",
@@ -2703,16 +2855,24 @@
               suppressNextClick = false;
               return;
             }
+            if (state.locked) {
+              ui.selectedItemId = ui.selectedItemId === item.id ? null : item.id;
+              renderEventsList();
+              updateHighlightStates();
+              return;
+            }
             selectAndEditItem(item.id);
           });
           group.addEventListener("dblclick", (evt) => {
             evt.stopPropagation();
             evt.preventDefault();
+            if (state.locked) return;
             openInlineRename(item.id, evt.clientX, evt.clientY);
           });
           group.addEventListener("keydown", (evt) => {
             if (evt.key === "Enter" || evt.key === " ") {
               evt.preventDefault();
+              if (state.locked) return;
               selectAndEditItem(item.id);
             }
           });
@@ -2937,8 +3097,15 @@
       }
 
       function startItemDrag(item, mode, evt) {
+        if (state.locked) return;
         closeInlineRename();
         const pointerWeek = clientPointToWeekIndex(evt.clientX, evt.clientY);
+        const frozenLayout = lastComputedLayout
+          ? {
+              ...lastComputedLayout,
+              placements: lastComputedLayout.placements.map((p) => ({ ...p }))
+            }
+          : computeNonOverlappingLayout(state.items);
         activeDrag = {
           kind: "item",
           mode, // "move" | "resize-start" | "resize-end"
@@ -2949,11 +3116,13 @@
           origStartWeek: item.startWeek,
           origEndWeek: item.endWeek,
           lastWeek: pointerWeek,
-          moved: false
+          moved: false,
+          frozenLayout
         };
       }
 
       function startWeekRingCreateDrag(startWeek, evt) {
+        if (state.locked) return;
         closeInlineRename();
         activeDrag = {
           kind: "create",
@@ -3240,8 +3409,10 @@
           editBtn.type = "button";
           editBtn.className = "btn btn-ghost btn-sm";
           editBtn.textContent = "Edit";
+          editBtn.disabled = Boolean(state.locked);
           editBtn.addEventListener("click", (evt) => {
             evt.stopPropagation();
+            if (state.locked) return;
             selectAndEditItem(item.id);
           });
 
@@ -3251,8 +3422,10 @@
           delBtn.title = "Delete " + item.title;
           delBtn.setAttribute("aria-label", "Delete " + item.title);
           delBtn.textContent = "✕";
+          delBtn.disabled = Boolean(state.locked);
           delBtn.addEventListener("click", (evt) => {
             evt.stopPropagation();
+            if (state.locked) return;
             deleteItemById(item.id);
           });
 
@@ -3268,6 +3441,12 @@
             updateHighlightStates();
           });
           card.addEventListener("click", () => {
+            if (state.locked) {
+              ui.selectedItemId = ui.selectedItemId === item.id ? null : item.id;
+              renderEventsList();
+              updateHighlightStates();
+              return;
+            }
             selectAndEditItem(item.id);
           });
 
@@ -3314,22 +3493,31 @@
           editBtn.type = "button";
           editBtn.className = "btn btn-sm";
           editBtn.textContent = "Edit";
-          editBtn.addEventListener("click", () => openEditCategoryForm(cat.id));
+          editBtn.disabled = Boolean(state.locked);
+          editBtn.addEventListener("click", () => {
+            if (state.locked) return;
+            openEditCategoryForm(cat.id);
+          });
 
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "btn btn-danger btn-sm";
           delBtn.textContent = "Delete";
-          delBtn.disabled = state.categories.length <= 1;
-          delBtn.title = state.categories.length <= 1 ? "At least one category is required" : "Delete category";
-          delBtn.addEventListener("click", () => requestDeleteCategory(cat.id));
+          delBtn.disabled = Boolean(state.locked) || state.categories.length <= 1;
+          delBtn.title = state.locked
+            ? "Unlock calendar to delete categories"
+            : (state.categories.length <= 1 ? "At least one category is required" : "Delete category");
+          delBtn.addEventListener("click", () => {
+            if (state.locked) return;
+            requestDeleteCategory(cat.id);
+          });
 
           actions.append(editBtn, delBtn);
           row.append(info, actions);
           card.appendChild(row);
 
           // Inline reassignment confirmation if this category is in use and pending deletion
-          if (ui.pendingDeleteCategoryId === cat.id) {
+          if (!state.locked && ui.pendingDeleteCategoryId === cat.id) {
             const others = state.categories.filter((c) => c.id !== cat.id);
             const box = document.createElement("div");
             box.className = "cat-reassign-box";
@@ -3377,8 +3565,72 @@
         }
       }
 
+      function applyLockState() {
+        const locked = Boolean(state.locked);
+        document.body.classList.toggle("is-locked", locked);
+        els.toggleLockBtn.classList.toggle("active", locked);
+        els.toggleLockBtn.setAttribute("aria-pressed", String(locked));
+        els.toggleLockBtn.title = locked ? "Unlock calendar to allow edits" : "Lock calendar to prevent edits";
+        els.toggleLockLabel.textContent = locked ? "Locked" : "Lock";
+        els.lockIconUnlocked.style.display = locked ? "none" : "";
+        els.lockIconLocked.style.display = locked ? "" : "none";
+
+        els.calendarTitleInput.disabled = locked;
+        els.clearCalendarBtn.disabled = locked;
+        els.loadJsonBtn.disabled = locked;
+        els.newEventBtn.disabled = locked;
+        els.newCategoryBtn.disabled = locked;
+
+        if (locked) {
+          resetClearConfirm();
+          closeInlineRename();
+          if (ui.eventFormOpen) closeEventForm();
+          if (ui.categoryFormOpen) closeCategoryForm();
+          ui.pendingDeleteCategoryId = null;
+        }
+      }
+
+      function resetClearConfirm() {
+        clearConfirmPending = false;
+        clearTimeout(clearConfirmTimer);
+        clearConfirmTimer = null;
+        els.clearCalendarBtn.classList.remove("btn-clear-confirm");
+        els.clearCalendarLabel.textContent = "Clear";
+      }
+
+      function handleClearCalendarClick() {
+        if (state.locked) return;
+        if (!clearConfirmPending) {
+          clearConfirmPending = true;
+          els.clearCalendarBtn.classList.add("btn-clear-confirm");
+          els.clearCalendarLabel.textContent = "Confirm Clear?";
+          clearTimeout(clearConfirmTimer);
+          clearConfirmTimer = setTimeout(resetClearConfirm, 4000);
+          return;
+        }
+        resetClearConfirm();
+        closeInlineRename();
+        ui.filterCategoryId = null;
+        ui.selectedItemId = null;
+        ui.hoveredItemId = null;
+        ui.editingItemId = null;
+        ui.editingCategoryId = null;
+        ui.eventFormOpen = false;
+        ui.categoryFormOpen = false;
+        ui.pendingDeleteCategoryId = null;
+        els.eventForm.classList.add("hidden");
+        els.categoryForm.classList.add("hidden");
+
+        state.items = [];
+        state.categories = [{ id: "cat-general", name: "General", color: "#25637A" }];
+        saveStateToStorage();
+        renderAll();
+        showToast("Cleared calendar");
+      }
+
       function renderAll() {
         els.calendarTitleInput.value = state.title;
+        applyLockState();
         populateCategorySelect();
         renderTodayIndicator();
         renderCalendarItems();
@@ -3713,6 +3965,7 @@
       function bindEvents() {
         // Header metadata live editing
         els.calendarTitleInput.addEventListener("input", () => {
+          if (state.locked) return;
           state.title = els.calendarTitleInput.value;
           saveStateToStorage();
           renderCenterHub();
@@ -3725,9 +3978,21 @@
           renderTodayIndicator();
         });
 
+        // Toggle Lock mode (stops all edits)
+        els.toggleLockBtn.addEventListener("click", () => {
+          state.locked = !state.locked;
+          saveStateToStorage();
+          renderAll();
+          showToast(state.locked ? "Calendar locked" : "Calendar unlocked");
+        });
+
+        // Clear everything (two-click confirm)
+        els.clearCalendarBtn.addEventListener("click", handleClearCalendarClick);
+
         // Save / Load JSON
         els.saveJsonBtn.addEventListener("click", exportToJsonFile);
         els.loadJsonBtn.addEventListener("click", () => {
+          if (state.locked) return;
           els.jsonFileInput.value = "";
           els.jsonFileInput.click();
         });
