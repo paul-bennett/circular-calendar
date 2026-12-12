@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-read-only="false">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -139,8 +139,72 @@
     .topbar-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 7px;
       flex-shrink: 0;
+    }
+
+    .topbar-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    .save-html-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 2px 2px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .readonly-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .readonly-option input {
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .readonly-title-pill {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 550;
+      padding: 3px 11px;
+      border-radius: 999px;
+    }
+
+    html[data-read-only="true"] .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    html[data-read-only="true"] .cal-item,
+    html[data-read-only="true"] .week-wedge {
+      cursor: default;
+    }
+
+    html[data-read-only="true"] .week-wedge:hover {
+      fill: transparent;
+    }
+
+    html[data-read-only="true"] .resize-handle {
+      display: none !important;
     }
 
     .toggle-today-btn {
@@ -183,14 +247,14 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 7px 13px;
+      gap: 5px;
+      padding: 6px 11px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
       background: var(--bg-surface);
       color: var(--text-primary);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 550;
       cursor: pointer;
       transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.08s;
@@ -1208,7 +1272,7 @@
           </svg>
           Load JSON
         </button>
-        <button id="save-json-btn" class="btn btn-primary" type="button" title="Save calendar data to a JSON file">
+        <button id="save-json-btn" class="btn" type="button" title="Save calendar data to a JSON file">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -1216,6 +1280,20 @@
           </svg>
           Save JSON
         </button>
+        <div class="save-html-group" id="save-html-group">
+          <label class="readonly-option" title="Exclude all editing controls from the saved HTML file">
+            <input id="save-readonly-checkbox" type="checkbox" />
+            Read-only
+          </label>
+          <button id="save-html-btn" class="btn btn-primary" type="button" title="Download a standalone HTML file with your current calendar data">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            Save
+          </button>
+        </div>
       </div>
     </header>
 
@@ -1248,7 +1326,7 @@
               <svg width="12" height="12" viewBox="0 0 12 12"><polygon points="6,1 11,6 6,11 1,6" fill="#5e5a52"></polygon></svg>
               Milestone
             </span>
-            <span>Drag to move/resize · Double-click to rename</span>
+            <span id="legend-edit-hint">Drag to move/resize · Double-click to rename</span>
           </div>
         </div>
       </section>
@@ -1417,6 +1495,151 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <!-- Embedded Calendar Data (replaced automatically when saving standalone HTML) -->
+  <script id="embedded-calendar-data" type="application/json" data-snapshot-id="default">
+{
+  "version": 1,
+  "title": "Annual Calendar",
+  "showToday": true,
+  "locked": false,
+  "categories": [
+    { "id": "cat-product", "name": "Product", "color": "#25637A" },
+    { "id": "cat-engineering", "name": "Engineering", "color": "#3B7A57" },
+    { "id": "cat-marketing", "name": "Marketing", "color": "#C85A32" },
+    { "id": "cat-operations", "name": "Operations", "color": "#B8860B" },
+    { "id": "cat-company", "name": "Company", "color": "#6D4C7D" }
+  ],
+  "items": [
+    {
+      "id": "ev-1",
+      "type": "event",
+      "title": "Core Platform v2 Build",
+      "categoryId": "cat-engineering",
+      "startWeek": 0,
+      "endWeek": 11,
+      "notes": "Architecture upgrade, API migration, and performance benchmarks."
+    },
+    {
+      "id": "ev-2",
+      "type": "event",
+      "title": "Customer Discovery",
+      "categoryId": "cat-product",
+      "startWeek": 2,
+      "endWeek": 8,
+      "notes": "Interviews across enterprise and mid-market cohorts."
+    },
+    {
+      "id": "ms-1",
+      "type": "milestone",
+      "title": "Annual Kickoff",
+      "categoryId": "cat-company",
+      "startWeek": 1,
+      "endWeek": 1,
+      "notes": "Company-wide alignment and annual OKRs."
+    },
+    {
+      "id": "ms-2",
+      "type": "milestone",
+      "title": "v2 Beta Freeze",
+      "categoryId": "cat-engineering",
+      "startWeek": 11,
+      "endWeek": 11,
+      "notes": "Feature freeze before external beta rollout."
+    },
+    {
+      "id": "ev-3",
+      "type": "event",
+      "title": "Spring Launch Campaign",
+      "categoryId": "cat-marketing",
+      "startWeek": 12,
+      "endWeek": 18,
+      "notes": "Press briefing, launch webinar, and partner spotlight."
+    },
+    {
+      "id": "ev-4",
+      "type": "event",
+      "title": "Security & SOC2 Audit",
+      "categoryId": "cat-operations",
+      "startWeek": 14,
+      "endWeek": 22,
+      "notes": "External auditor review and compliance sign-off."
+    },
+    {
+      "id": "ms-3",
+      "type": "milestone",
+      "title": "Public Launch Day",
+      "categoryId": "cat-product",
+      "startWeek": 15,
+      "endWeek": 15,
+      "notes": "General availability release."
+    },
+    {
+      "id": "ev-5",
+      "type": "event",
+      "title": "Mobile Companion App",
+      "categoryId": "cat-product",
+      "startWeek": 20,
+      "endWeek": 31,
+      "notes": "iOS and Android companion design and engineering sprint."
+    },
+    {
+      "id": "ms-4",
+      "type": "milestone",
+      "title": "Mid-Year Board Review",
+      "categoryId": "cat-company",
+      "startWeek": 25,
+      "endWeek": 25,
+      "notes": "H1 metrics review and H2 budget confirmation."
+    },
+    {
+      "id": "ev-6",
+      "type": "event",
+      "title": "Autumn Conference Tour",
+      "categoryId": "cat-marketing",
+      "startWeek": 32,
+      "endWeek": 39,
+      "notes": "Keynotes and booths across 3 regional industry events."
+    },
+    {
+      "id": "ev-7",
+      "type": "event",
+      "title": "Infrastructure Scaling",
+      "categoryId": "cat-engineering",
+      "startWeek": 34,
+      "endWeek": 42,
+      "notes": "Multi-region failover and load testing for peak season."
+    },
+    {
+      "id": "ms-5",
+      "type": "milestone",
+      "title": "Annual User Summit",
+      "categoryId": "cat-marketing",
+      "startWeek": 37,
+      "endWeek": 37,
+      "notes": "Flagship customer summit and roadmap keynote."
+    },
+    {
+      "id": "ev-8",
+      "type": "event",
+      "title": "Year-End Planning & Rollover",
+      "categoryId": "cat-operations",
+      "startWeek": 44,
+      "endWeek": 2,
+      "notes": "Annual closeout, budgeting, and next-year transition."
+    },
+    {
+      "id": "ms-6",
+      "type": "milestone",
+      "title": "Year-End All Hands",
+      "categoryId": "cat-company",
+      "startWeek": 46,
+      "endWeek": 46,
+      "notes": "Celebration of milestones and Q4 wrap-up."
+    }
+  ]
+}
+  </script>
+
   <script>
     (function () {
       "use strict";
@@ -1425,7 +1648,10 @@
          Constants & Geometry Configuration
          ====================================================================== */
       const SVG_NS = "http://www.w3.org/2000/svg";
-      const STORAGE_KEY = "circular_calendar_state_v1";
+      const IS_READ_ONLY = document.documentElement.getAttribute("data-read-only") === "true";
+      const embeddedDataEl = document.getElementById("embedded-calendar-data");
+      const SNAPSHOT_ID = (embeddedDataEl && embeddedDataEl.getAttribute("data-snapshot-id")) || "default";
+      const STORAGE_KEY = "circular_calendar_state_v1_" + SNAPSHOT_ID;
 
       const MONTHS = [
         "January", "February", "March", "April", "May", "June",
@@ -1459,149 +1685,23 @@
       ];
 
       /* ======================================================================
-         Default Sample Data
+         Embedded / Default Sample Data
          ====================================================================== */
       function createDefaultState() {
+        if (embeddedDataEl && embeddedDataEl.textContent.trim()) {
+          try {
+            return sanitizeStateData(JSON.parse(embeddedDataEl.textContent));
+          } catch (err) {
+            console.warn("Could not parse embedded calendar data:", err);
+          }
+        }
         return {
           version: 1,
           title: "Annual Calendar",
           showToday: true,
           locked: false,
-          categories: [
-            { id: "cat-product", name: "Product", color: "#25637A" },
-            { id: "cat-engineering", name: "Engineering", color: "#3B7A57" },
-            { id: "cat-marketing", name: "Marketing", color: "#C85A32" },
-            { id: "cat-operations", name: "Operations", color: "#B8860B" },
-            { id: "cat-company", name: "Company", color: "#6D4C7D" }
-          ],
-          items: [
-            {
-              id: "ev-1",
-              type: "event",
-              title: "Core Platform v2 Build",
-              categoryId: "cat-engineering",
-              startWeek: 0,  // Jan W1
-              endWeek: 11,   // Mar W4
-              notes: "Architecture upgrade, API migration, and performance benchmarks."
-            },
-            {
-              id: "ev-2",
-              type: "event",
-              title: "Customer Discovery",
-              categoryId: "cat-product",
-              startWeek: 2,  // Jan W3
-              endWeek: 8,    // Mar W1
-              notes: "Interviews across enterprise and mid-market cohorts."
-            },
-            {
-              id: "ms-1",
-              type: "milestone",
-              title: "Annual Kickoff",
-              categoryId: "cat-company",
-              startWeek: 1,  // Jan W2
-              endWeek: 1,
-              notes: "Company-wide alignment and annual OKRs."
-            },
-            {
-              id: "ms-2",
-              type: "milestone",
-              title: "v2 Beta Freeze",
-              categoryId: "cat-engineering",
-              startWeek: 11, // Mar W4
-              endWeek: 11,
-              notes: "Feature freeze before external beta rollout."
-            },
-            {
-              id: "ev-3",
-              type: "event",
-              title: "Spring Launch Campaign",
-              categoryId: "cat-marketing",
-              startWeek: 12, // Apr W1
-              endWeek: 18,   // May W3
-              notes: "Press briefing, launch webinar, and partner spotlight."
-            },
-            {
-              id: "ev-4",
-              type: "event",
-              title: "Security & SOC2 Audit",
-              categoryId: "cat-operations",
-              startWeek: 14, // Apr W3
-              endWeek: 22,   // Jun W3
-              notes: "External auditor review and compliance sign-off."
-            },
-            {
-              id: "ms-3",
-              type: "milestone",
-              title: "Public Launch Day",
-              categoryId: "cat-product",
-              startWeek: 15, // Apr W4
-              endWeek: 15,
-              notes: "General availability release."
-            },
-            {
-              id: "ev-5",
-              type: "event",
-              title: "Mobile Companion App",
-              categoryId: "cat-product",
-              startWeek: 20, // Jun W1
-              endWeek: 31,   // Aug W4
-              notes: "iOS and Android companion design and engineering sprint."
-            },
-            {
-              id: "ms-4",
-              type: "milestone",
-              title: "Mid-Year Board Review",
-              categoryId: "cat-company",
-              startWeek: 25, // Jul W2
-              endWeek: 25,
-              notes: "H1 metrics review and H2 budget confirmation."
-            },
-            {
-              id: "ev-6",
-              type: "event",
-              title: "Autumn Conference Tour",
-              categoryId: "cat-marketing",
-              startWeek: 32, // Sep W1
-              endWeek: 39,   // Oct W4
-              notes: "Keynotes and booths across 3 regional industry events."
-            },
-            {
-              id: "ev-7",
-              type: "event",
-              title: "Infrastructure Scaling",
-              categoryId: "cat-engineering",
-              startWeek: 34, // Sep W3
-              endWeek: 42,   // Nov W3
-              notes: "Multi-region failover and load testing for peak season."
-            },
-            {
-              id: "ms-5",
-              type: "milestone",
-              title: "Annual User Summit",
-              categoryId: "cat-marketing",
-              startWeek: 37, // Oct W2
-              endWeek: 37,
-              notes: "Flagship customer summit and roadmap keynote."
-            },
-            {
-              id: "ev-8",
-              type: "event",
-              title: "Year-End Planning & Rollover",
-              categoryId: "cat-operations",
-              startWeek: 44, // Dec W1
-              endWeek: 2,    // Jan W3 (wraps across year boundary)
-              notes: "Annual closeout, budgeting, and next-year transition."
-            },
-            {
-              id: "ms-6",
-              type: "milestone",
-              title: "Year-End All Hands",
-              categoryId: "cat-company",
-              startWeek: 46, // Dec W3
-              endWeek: 46,
-              notes: "Celebration of milestones and Q4 wrap-up."
-            }
-          ]
+          categories: [{ id: "cat-general", name: "General", color: "#25637A" }],
+          items: []
         };
       }
 
@@ -1645,6 +1745,8 @@
         clearCalendarLabel: document.getElementById("clear-calendar-label"),
         loadJsonBtn: document.getElementById("load-json-btn"),
         saveJsonBtn: document.getElementById("save-json-btn"),
+        saveHtmlBtn: document.getElementById("save-html-btn"),
+        saveReadonlyCheckbox: document.getElementById("save-readonly-checkbox"),
         jsonFileInput: document.getElementById("json-file-input"),
 
         svg: document.getElementById("calendar-svg"),
@@ -1880,7 +1982,14 @@
         };
       }
 
+      function isEditBlocked() {
+        return IS_READ_ONLY || Boolean(state.locked);
+      }
+
       function loadStateFromStorage() {
+        if (IS_READ_ONLY) {
+          return createDefaultState();
+        }
         try {
           const saved = localStorage.getItem(STORAGE_KEY);
           if (saved) {
@@ -1893,6 +2002,7 @@
       }
 
       function saveStateToStorage() {
+        if (IS_READ_ONLY) return;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
@@ -1926,6 +2036,141 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         showToast("Saved " + filename);
+      }
+
+      function exportToHtmlFile() {
+        const readOnly = Boolean(els.saveReadonlyCheckbox && els.saveReadonlyCheckbox.checked);
+        const snapshotId = "snap-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+        const payload = {
+          version: 1,
+          title: state.title,
+          showToday: state.showToday,
+          locked: readOnly ? true : Boolean(state.locked),
+          categories: state.categories,
+          items: state.items
+        };
+
+        const clone = document.documentElement.cloneNode(true);
+        clone.setAttribute("data-read-only", readOnly ? "true" : "false");
+
+        const cloneBody = clone.querySelector("body");
+        if (cloneBody) {
+          cloneBody.classList.remove("is-dragging", "is-locked");
+        }
+
+        // Embed current calendar dataset in place of the sample data
+        const dataNode = clone.querySelector("#embedded-calendar-data");
+        if (dataNode) {
+          dataNode.setAttribute("data-snapshot-id", snapshotId);
+          const safeJson = JSON.stringify(payload, null, 2).replace(/<\/script/gi, "<\\/script");
+          dataNode.textContent = "\n" + safeJson + "\n  ";
+        }
+
+        // Clear dynamically rendered SVG and UI containers so the saved file initializes cleanly
+        const clearSelectors = [
+          "#svg-defs",
+          "#layer-backdrop",
+          "#layer-grid",
+          "#layer-weeks-interactive",
+          "#layer-ring-labels",
+          "#layer-today",
+          "#layer-items",
+          "#layer-interaction-overlay",
+          "#layer-center-hub",
+          "#legend-pills",
+          "#events-list",
+          "#categories-list",
+          "#swatch-grid",
+          "#event-category-select",
+          "#event-start-month",
+          "#event-end-month"
+        ];
+        for (const sel of clearSelectors) {
+          const el = clone.querySelector(sel);
+          if (el) el.innerHTML = "";
+        }
+
+        // Reset transient popovers, forms, and toasts
+        const hideSelectors = ["#event-form", "#category-form", "#inline-rename-popover"];
+        for (const sel of hideSelectors) {
+          const el = clone.querySelector(sel);
+          if (el) el.classList.add("hidden");
+        }
+        const tooltipClone = clone.querySelector("#calendar-tooltip");
+        if (tooltipClone) {
+          tooltipClone.classList.remove("visible");
+          tooltipClone.setAttribute("aria-hidden", "true");
+          tooltipClone.innerHTML = "";
+        }
+        const dragClone = clone.querySelector("#drag-readout");
+        if (dragClone) {
+          dragClone.classList.remove("visible");
+          dragClone.setAttribute("aria-hidden", "true");
+          dragClone.textContent = "";
+        }
+        const toastClone = clone.querySelector("#toast");
+        if (toastClone) {
+          toastClone.className = "toast";
+          toastClone.textContent = "";
+        }
+
+        // Update page title to reflect the calendar's title
+        const titleEl = clone.querySelector("title");
+        if (titleEl && state.title && state.title.trim()) {
+          titleEl.textContent = state.title.trim() + " — Circular Calendar";
+        }
+
+        if (readOnly) {
+          // Strip ALL editing controls and sidebar from the saved HTML file
+          const removeSelectors = [
+            "aside.sidebar",
+            "#toggle-lock-btn",
+            "#clear-calendar-btn",
+            "#load-json-btn",
+            "#save-json-btn",
+            "#save-html-group",
+            "#json-file-input",
+            "#inline-rename-popover",
+            "#drag-readout",
+            "#legend-edit-hint"
+          ];
+          for (const sel of removeSelectors) {
+            const el = clone.querySelector(sel);
+            if (el) el.remove();
+          }
+
+          // Replace the editable title input with a static title pill
+          const metaWrap = clone.querySelector(".calendar-meta-inputs");
+          if (metaWrap) {
+            metaWrap.innerHTML = "";
+            const pill = document.createElement("span");
+            pill.className = "readonly-title-pill";
+            pill.textContent = (state.title || "Annual Calendar").trim();
+            metaWrap.appendChild(pill);
+          }
+        } else {
+          // Ensure checkbox in editable saved file resets to unchecked
+          const roCb = clone.querySelector("#save-readonly-checkbox");
+          if (roCb) roCb.removeAttribute("checked");
+        }
+
+        const htmlString = "<!DOCTYPE html>\n" + clone.outerHTML;
+        const blob = new Blob([htmlString], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const safeSlug = (state.title || "circular-calendar")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+        const filename = (safeSlug || "circular-calendar") + (readOnly ? "-readonly.html" : ".html");
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("Saved " + filename + (readOnly ? " (read-only)" : ""));
       }
 
       function importFromJsonFile(file) {
@@ -2383,9 +2628,11 @@
             class: "week-wedge",
             "data-week": w
           });
-          const titleEl = svgEl("title");
-          titleEl.textContent = "Click or drag from " + formatWeekShort(w) + " to add an event";
-          wedge.appendChild(titleEl);
+          if (!IS_READ_ONLY) {
+            const titleEl = svgEl("title");
+            titleEl.textContent = "Click or drag from " + formatWeekShort(w) + " to add an event";
+            wedge.appendChild(titleEl);
+          }
           wedge.addEventListener("pointerdown", (evt) => {
             if (evt.button !== 0) return;
             evt.preventDefault();
@@ -2855,7 +3102,7 @@
               suppressNextClick = false;
               return;
             }
-            if (state.locked) {
+            if (isEditBlocked()) {
               ui.selectedItemId = ui.selectedItemId === item.id ? null : item.id;
               renderEventsList();
               updateHighlightStates();
@@ -2866,13 +3113,13 @@
           group.addEventListener("dblclick", (evt) => {
             evt.stopPropagation();
             evt.preventDefault();
-            if (state.locked) return;
+            if (isEditBlocked()) return;
             openInlineRename(item.id, evt.clientX, evt.clientY);
           });
           group.addEventListener("keydown", (evt) => {
             if (evt.key === "Enter" || evt.key === " ") {
               evt.preventDefault();
-              if (state.locked) return;
+              if (isEditBlocked()) return;
               selectAndEditItem(item.id);
             }
           });
@@ -3097,7 +3344,7 @@
       }
 
       function startItemDrag(item, mode, evt) {
-        if (state.locked) return;
+        if (isEditBlocked()) return;
         closeInlineRename();
         const pointerWeek = clientPointToWeekIndex(evt.clientX, evt.clientY);
         const frozenLayout = lastComputedLayout
@@ -3122,7 +3369,7 @@
       }
 
       function startWeekRingCreateDrag(startWeek, evt) {
-        if (state.locked) return;
+        if (isEditBlocked()) return;
         closeInlineRename();
         activeDrag = {
           kind: "create",
@@ -3266,7 +3513,7 @@
 
       function closeInlineRename() {
         inlineRenameItemId = null;
-        els.inlineRenamePopover.classList.add("hidden");
+        if (els.inlineRenamePopover) els.inlineRenamePopover.classList.add("hidden");
       }
 
       function commitInlineRename(evt) {
@@ -3327,6 +3574,7 @@
       }
 
       function populateCategorySelect() {
+        if (!els.eventCategorySelect) return;
         const currentVal = els.eventCategorySelect.value;
         els.eventCategorySelect.replaceChildren();
         for (const cat of state.categories) {
@@ -3341,6 +3589,7 @@
       }
 
       function renderEventsList() {
+        if (!els.eventsList || !els.eventsCountBadge) return;
         els.eventsCountBadge.textContent = String(state.items.length);
         els.eventsList.replaceChildren();
 
@@ -3455,6 +3704,7 @@
       }
 
       function renderCategoriesList() {
+        if (!els.categoriesList || !els.categoriesCountBadge) return;
         els.categoriesCountBadge.textContent = String(state.categories.length);
         els.categoriesList.replaceChildren();
 
@@ -3566,6 +3816,10 @@
       }
 
       function applyLockState() {
+        if (IS_READ_ONLY || !els.toggleLockBtn) {
+          document.body.classList.add("is-locked");
+          return;
+        }
         const locked = Boolean(state.locked);
         document.body.classList.toggle("is-locked", locked);
         els.toggleLockBtn.classList.toggle("active", locked);
@@ -3575,11 +3829,11 @@
         els.lockIconUnlocked.style.display = locked ? "none" : "";
         els.lockIconLocked.style.display = locked ? "" : "none";
 
-        els.calendarTitleInput.disabled = locked;
-        els.clearCalendarBtn.disabled = locked;
-        els.loadJsonBtn.disabled = locked;
-        els.newEventBtn.disabled = locked;
-        els.newCategoryBtn.disabled = locked;
+        if (els.calendarTitleInput) els.calendarTitleInput.disabled = locked;
+        if (els.clearCalendarBtn) els.clearCalendarBtn.disabled = locked;
+        if (els.loadJsonBtn) els.loadJsonBtn.disabled = locked;
+        if (els.newEventBtn) els.newEventBtn.disabled = locked;
+        if (els.newCategoryBtn) els.newCategoryBtn.disabled = locked;
 
         if (locked) {
           resetClearConfirm();
@@ -3594,12 +3848,12 @@
         clearConfirmPending = false;
         clearTimeout(clearConfirmTimer);
         clearConfirmTimer = null;
-        els.clearCalendarBtn.classList.remove("btn-clear-confirm");
-        els.clearCalendarLabel.textContent = "Clear";
+        if (els.clearCalendarBtn) els.clearCalendarBtn.classList.remove("btn-clear-confirm");
+        if (els.clearCalendarLabel) els.clearCalendarLabel.textContent = "Clear";
       }
 
       function handleClearCalendarClick() {
-        if (state.locked) return;
+        if (isEditBlocked()) return;
         if (!clearConfirmPending) {
           clearConfirmPending = true;
           els.clearCalendarBtn.classList.add("btn-clear-confirm");
@@ -3618,8 +3872,8 @@
         ui.eventFormOpen = false;
         ui.categoryFormOpen = false;
         ui.pendingDeleteCategoryId = null;
-        els.eventForm.classList.add("hidden");
-        els.categoryForm.classList.add("hidden");
+        if (els.eventForm) els.eventForm.classList.add("hidden");
+        if (els.categoryForm) els.categoryForm.classList.add("hidden");
 
         state.items = [];
         state.categories = [{ id: "cat-general", name: "General", color: "#25637A" }];
@@ -3629,7 +3883,7 @@
       }
 
       function renderAll() {
-        els.calendarTitleInput.value = state.title;
+        if (els.calendarTitleInput) els.calendarTitleInput.value = state.title;
         applyLockState();
         populateCategorySelect();
         renderTodayIndicator();
@@ -3952,6 +4206,7 @@
          ====================================================================== */
       function populateMonthSelects() {
         for (const select of [els.eventStartMonth, els.eventEndMonth]) {
+          if (!select) continue;
           select.replaceChildren();
           MONTHS.forEach((monthName, idx) => {
             const opt = document.createElement("option");
@@ -3963,43 +4218,73 @@
       }
 
       function bindEvents() {
-        // Header metadata live editing
-        els.calendarTitleInput.addEventListener("input", () => {
-          if (state.locked) return;
-          state.title = els.calendarTitleInput.value;
-          saveStateToStorage();
-          renderCenterHub();
+        // Toggle "Today" red radial line (available in both editable and read-only modes)
+        if (els.toggleTodayBtn) {
+          els.toggleTodayBtn.addEventListener("click", () => {
+            state.showToday = !state.showToday;
+            saveStateToStorage();
+            renderTodayIndicator();
+          });
+        }
+
+        // Clicking empty SVG space clears selection
+        els.svg.addEventListener("click", (evt) => {
+          if (evt.target === els.svg || evt.target.closest("#layer-backdrop") || evt.target.closest("#layer-center-hub")) {
+            if (ui.selectedItemId && !ui.eventFormOpen) {
+              ui.selectedItemId = null;
+              renderEventsList();
+              updateHighlightStates();
+            }
+          }
         });
 
-        // Toggle "Today" red radial line
-        els.toggleTodayBtn.addEventListener("click", () => {
-          state.showToday = !state.showToday;
-          saveStateToStorage();
-          renderTodayIndicator();
-        });
+        if (IS_READ_ONLY) return;
+
+        // Header metadata live editing
+        if (els.calendarTitleInput) {
+          els.calendarTitleInput.addEventListener("input", () => {
+            if (isEditBlocked()) return;
+            state.title = els.calendarTitleInput.value;
+            saveStateToStorage();
+            renderCenterHub();
+          });
+        }
 
         // Toggle Lock mode (stops all edits)
-        els.toggleLockBtn.addEventListener("click", () => {
-          state.locked = !state.locked;
-          saveStateToStorage();
-          renderAll();
-          showToast(state.locked ? "Calendar locked" : "Calendar unlocked");
-        });
+        if (els.toggleLockBtn) {
+          els.toggleLockBtn.addEventListener("click", () => {
+            state.locked = !state.locked;
+            saveStateToStorage();
+            renderAll();
+            showToast(state.locked ? "Calendar locked" : "Calendar unlocked");
+          });
+        }
 
         // Clear everything (two-click confirm)
-        els.clearCalendarBtn.addEventListener("click", handleClearCalendarClick);
+        if (els.clearCalendarBtn) {
+          els.clearCalendarBtn.addEventListener("click", handleClearCalendarClick);
+        }
+
+        // Save standalone HTML (editable or read-only)
+        if (els.saveHtmlBtn) {
+          els.saveHtmlBtn.addEventListener("click", exportToHtmlFile);
+        }
 
         // Save / Load JSON
-        els.saveJsonBtn.addEventListener("click", exportToJsonFile);
-        els.loadJsonBtn.addEventListener("click", () => {
-          if (state.locked) return;
-          els.jsonFileInput.value = "";
-          els.jsonFileInput.click();
-        });
-        els.jsonFileInput.addEventListener("change", (evt) => {
-          const file = evt.target.files && evt.target.files[0];
-          if (file) importFromJsonFile(file);
-        });
+        if (els.saveJsonBtn) {
+          els.saveJsonBtn.addEventListener("click", exportToJsonFile);
+        }
+        if (els.loadJsonBtn && els.jsonFileInput) {
+          els.loadJsonBtn.addEventListener("click", () => {
+            if (isEditBlocked()) return;
+            els.jsonFileInput.value = "";
+            els.jsonFileInput.click();
+          });
+          els.jsonFileInput.addEventListener("change", (evt) => {
+            const file = evt.target.files && evt.target.files[0];
+            if (file) importFromJsonFile(file);
+          });
+        }
 
         // Tabs
         els.tabEvents.addEventListener("click", () => switchTab("events"));
@@ -4049,24 +4334,15 @@
         window.addEventListener("pointercancel", handleGlobalPointerUp);
 
         // Inline quick-rename popover
-        els.inlineRenamePopover.addEventListener("submit", commitInlineRename);
-        els.inlineRenameCancel.addEventListener("click", closeInlineRename);
-        document.addEventListener("pointerdown", (evt) => {
-          if (inlineRenameItemId && !els.inlineRenamePopover.contains(evt.target)) {
-            closeInlineRename();
-          }
-        });
-
-        // Clicking empty SVG space clears selection
-        els.svg.addEventListener("click", (evt) => {
-          if (evt.target === els.svg || evt.target.closest("#layer-backdrop") || evt.target.closest("#layer-center-hub")) {
-            if (ui.selectedItemId && !ui.eventFormOpen) {
-              ui.selectedItemId = null;
-              renderEventsList();
-              updateHighlightStates();
+        if (els.inlineRenamePopover) {
+          els.inlineRenamePopover.addEventListener("submit", commitInlineRename);
+          els.inlineRenameCancel.addEventListener("click", closeInlineRename);
+          document.addEventListener("pointerdown", (evt) => {
+            if (inlineRenameItemId && !els.inlineRenamePopover.contains(evt.target)) {
+              closeInlineRename();
             }
-          }
-        });
+          });
+        }
 
         // Escape key closes open form or inline rename
         document.addEventListener("keydown", (evt) => {
