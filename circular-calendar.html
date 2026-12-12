@@ -1,4 +1,13 @@
 <!DOCTYPE html>
+<!--
+  Circular Calendar — Perpetual Annual Event & Milestone Wheel
+  Copyright (c) 2026 Paul Bennett
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+
+  Source repository: https://github.com/paul-bennett/circular-calendar
+-->
 <html lang="en" data-read-only="false">
 <head>
   <meta charset="UTF-8" />
@@ -144,39 +153,86 @@
       flex-shrink: 0;
     }
 
-    .topbar-divider {
-      width: 1px;
-      height: 22px;
-      background: var(--border);
-      margin: 0 2px;
+    .dropdown {
+      position: relative;
+      display: inline-flex;
     }
 
-    .save-html-group {
-      display: inline-flex;
+    .dropdown-chevron {
+      transition: transform 0.14s ease;
+      opacity: 0.75;
+    }
+
+    .dropdown.open .dropdown-chevron {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 188px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 50;
+    }
+
+    .dropdown-menu.hidden {
+      display: none;
+    }
+
+    .dropdown-item {
+      display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 2px 2px 2px 9px;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
       border-radius: var(--radius-sm);
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-    }
-
-    .readonly-option {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
-      font-weight: 550;
-      color: var(--text-secondary);
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
       cursor: pointer;
-      user-select: none;
+      transition: background 0.12s, color 0.12s;
       white-space: nowrap;
     }
 
-    .readonly-option input {
-      margin: 0;
-      accent-color: var(--accent);
-      cursor: pointer;
+    .dropdown-item:hover:not(:disabled) {
+      background: var(--bg-subtle);
+    }
+
+    .dropdown-item:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .dropdown-item.danger {
+      color: var(--danger);
+    }
+
+    .dropdown-item.danger:hover:not(:disabled) {
+      background: var(--danger-soft);
+    }
+
+    .dropdown-item.btn-clear-confirm,
+    .dropdown-item.btn-clear-confirm:hover {
+      background: var(--danger) !important;
+      color: #ffffff !important;
+    }
+
+    .dropdown-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 6px;
     }
 
     .readonly-title-pill {
@@ -1254,38 +1310,54 @@
           </svg>
           <span id="toggle-lock-label">Lock</span>
         </button>
-        <button id="clear-calendar-btn" class="btn btn-danger" type="button" title="Clear all events, milestones, and custom categories">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-            <path d="M10 11v6M14 11v6"></path>
-            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-          </svg>
-          <span id="clear-calendar-label">Clear</span>
-        </button>
-        <button id="sample-data-btn" class="btn" type="button" title="Populate calendar with sample events, milestones, and categories">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
-          Sample data
-        </button>
+        <div id="data-menu" class="dropdown">
+          <button id="data-menu-btn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="data-menu-panel" title="Import, export, load sample data, or clear calendar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            </svg>
+            Data
+            <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div id="data-menu-panel" class="dropdown-menu hidden" role="menu" aria-labelledby="data-menu-btn">
+            <button id="load-json-btn" class="dropdown-item" type="button" role="menuitem" title="Import calendar data from a JSON file">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              Import Data…
+            </button>
+            <button id="save-json-btn" class="dropdown-item" type="button" role="menuitem" title="Export calendar data to a JSON file">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Export Data
+            </button>
+            <div class="dropdown-divider" role="separator"></div>
+            <button id="sample-data-btn" class="dropdown-item" type="button" role="menuitem" title="Populate calendar with sample events, milestones, and categories">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+              </svg>
+              Load Sample Data
+            </button>
+            <button id="clear-calendar-btn" class="dropdown-item danger" type="button" role="menuitem" title="Clear all events, milestones, and custom categories">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6M14 11v6"></path>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+              </svg>
+              <span id="clear-calendar-label">Clear Calendar</span>
+            </button>
+          </div>
+        </div>
         <input id="json-file-input" type="file" accept=".json,application/json" class="sr-only" />
-        <button id="load-json-btn" class="btn" type="button" title="Import calendar data from a JSON file">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="17 8 12 3 7 8"></polyline>
-            <line x1="12" y1="3" x2="12" y2="15"></line>
-          </svg>
-          Import Data
-        </button>
-        <button id="save-json-btn" class="btn" type="button" title="Export calendar data to a JSON file">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          Export Data
-        </button>
         <button id="save-html-btn" class="btn btn-primary" type="button" title="Download a standalone HTML file with your current calendar data (saves as read-only when locked)">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
@@ -1769,6 +1841,9 @@
         clearCalendarBtn: document.getElementById("clear-calendar-btn"),
         clearCalendarLabel: document.getElementById("clear-calendar-label"),
         sampleDataBtn: document.getElementById("sample-data-btn"),
+        dataMenu: document.getElementById("data-menu"),
+        dataMenuBtn: document.getElementById("data-menu-btn"),
+        dataMenuPanel: document.getElementById("data-menu-panel"),
         loadJsonBtn: document.getElementById("load-json-btn"),
         saveJsonBtn: document.getElementById("save-json-btn"),
         saveHtmlBtn: document.getElementById("save-html-btn"),
@@ -2115,12 +2190,16 @@
           if (el) el.innerHTML = "";
         }
 
-        // Reset transient popovers, forms, and toasts
-        const hideSelectors = ["#event-form", "#category-form", "#inline-rename-popover"];
+        // Reset transient popovers, forms, dropdowns, and toasts
+        const hideSelectors = ["#event-form", "#category-form", "#inline-rename-popover", "#data-menu-panel"];
         for (const sel of hideSelectors) {
           const el = clone.querySelector(sel);
           if (el) el.classList.add("hidden");
         }
+        const dataMenuClone = clone.querySelector("#data-menu");
+        if (dataMenuClone) dataMenuClone.classList.remove("open");
+        const dataMenuBtnClone = clone.querySelector("#data-menu-btn");
+        if (dataMenuBtnClone) dataMenuBtnClone.setAttribute("aria-expanded", "false");
         const tooltipClone = clone.querySelector("#calendar-tooltip");
         if (tooltipClone) {
           tooltipClone.classList.remove("visible");
@@ -2150,10 +2229,7 @@
           const removeSelectors = [
             "aside.sidebar",
             "#toggle-lock-btn",
-            "#clear-calendar-btn",
-            "#sample-data-btn",
-            "#load-json-btn",
-            "#save-json-btn",
+            "#data-menu",
             "#save-html-btn",
             "#json-file-input",
             "#inline-rename-popover",
@@ -2176,7 +2252,20 @@
           }
         }
 
-        const htmlString = "<!DOCTYPE html>\n" + clone.outerHTML;
+        const licenseHeader = [
+          "<!DOCTYPE html>",
+          "<!--",
+          "  Circular Calendar — Perpetual Annual Event & Milestone Wheel",
+          "  Copyright (c) 2026 Paul Bennett",
+          "  Licensed under the Apache License, Version 2.0 (the \"License\");",
+          "  you may not use this file except in compliance with the License.",
+          "  You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0",
+          "",
+          "  Source repository: https://github.com/paul-bennett/circular-calendar",
+          "-->",
+          ""
+        ].join("\n");
+        const htmlString = licenseHeader + clone.outerHTML;
         const blob = new Blob([htmlString], { type: "text/html;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const safeSlug = (state.title || "circular-calendar")
@@ -3872,12 +3961,31 @@
         }
       }
 
+      function closeDataMenu() {
+        if (els.dataMenu) els.dataMenu.classList.remove("open");
+        if (els.dataMenuPanel) els.dataMenuPanel.classList.add("hidden");
+        if (els.dataMenuBtn) els.dataMenuBtn.setAttribute("aria-expanded", "false");
+        resetClearConfirm();
+      }
+
+      function toggleDataMenu() {
+        if (!els.dataMenuPanel) return;
+        const willOpen = els.dataMenuPanel.classList.contains("hidden");
+        if (willOpen) {
+          els.dataMenu.classList.add("open");
+          els.dataMenuPanel.classList.remove("hidden");
+          els.dataMenuBtn.setAttribute("aria-expanded", "true");
+        } else {
+          closeDataMenu();
+        }
+      }
+
       function resetClearConfirm() {
         clearConfirmPending = false;
         clearTimeout(clearConfirmTimer);
         clearConfirmTimer = null;
         if (els.clearCalendarBtn) els.clearCalendarBtn.classList.remove("btn-clear-confirm");
-        if (els.clearCalendarLabel) els.clearCalendarLabel.textContent = "Clear";
+        if (els.clearCalendarLabel) els.clearCalendarLabel.textContent = "Clear Calendar";
       }
 
       function handleClearCalendarClick() {
@@ -3890,7 +3998,7 @@
           clearConfirmTimer = setTimeout(resetClearConfirm, 4000);
           return;
         }
-        resetClearConfirm();
+        closeDataMenu();
         closeInlineRename();
         ui.filterCategoryId = null;
         ui.selectedItemId = null;
@@ -3912,7 +4020,7 @@
 
       function handleLoadSampleData() {
         if (isEditBlocked()) return;
-        resetClearConfirm();
+        closeDataMenu();
         closeInlineRename();
         ui.filterCategoryId = null;
         ui.selectedItemId = null;
@@ -4311,6 +4419,19 @@
           });
         }
 
+        // Data dropdown menu
+        if (els.dataMenuBtn) {
+          els.dataMenuBtn.addEventListener("click", (evt) => {
+            evt.stopPropagation();
+            toggleDataMenu();
+          });
+        }
+        document.addEventListener("pointerdown", (evt) => {
+          if (els.dataMenu && els.dataMenu.classList.contains("open") && !els.dataMenu.contains(evt.target)) {
+            closeDataMenu();
+          }
+        });
+
         // Clear everything (two-click confirm)
         if (els.clearCalendarBtn) {
           els.clearCalendarBtn.addEventListener("click", handleClearCalendarClick);
@@ -4323,16 +4444,23 @@
 
         // Save standalone HTML (read-only when locked)
         if (els.saveHtmlBtn) {
-          els.saveHtmlBtn.addEventListener("click", exportToHtmlFile);
+          els.saveHtmlBtn.addEventListener("click", () => {
+            closeDataMenu();
+            exportToHtmlFile();
+          });
         }
 
-        // Save / Load JSON
+        // Export / Import JSON Data
         if (els.saveJsonBtn) {
-          els.saveJsonBtn.addEventListener("click", exportToJsonFile);
+          els.saveJsonBtn.addEventListener("click", () => {
+            closeDataMenu();
+            exportToJsonFile();
+          });
         }
         if (els.loadJsonBtn && els.jsonFileInput) {
           els.loadJsonBtn.addEventListener("click", () => {
             if (isEditBlocked()) return;
+            closeDataMenu();
             els.jsonFileInput.value = "";
             els.jsonFileInput.click();
           });
@@ -4400,9 +4528,10 @@
           });
         }
 
-        // Escape key closes open form or inline rename
+        // Escape key closes open menu, form, or inline rename
         document.addEventListener("keydown", (evt) => {
           if (evt.key === "Escape") {
+            closeDataMenu();
             if (inlineRenameItemId) closeInlineRename();
             if (ui.eventFormOpen) closeEventForm();
             if (ui.categoryFormOpen) closeCategoryForm();
