@@ -1263,37 +1263,37 @@
           </svg>
           <span id="clear-calendar-label">Clear</span>
         </button>
+        <button id="sample-data-btn" class="btn" type="button" title="Populate calendar with sample events, milestones, and categories">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          Sample data
+        </button>
         <input id="json-file-input" type="file" accept=".json,application/json" class="sr-only" />
-        <button id="load-json-btn" class="btn" type="button" title="Load calendar data from a JSON file">
+        <button id="load-json-btn" class="btn" type="button" title="Import calendar data from a JSON file">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="17 8 12 3 7 8"></polyline>
             <line x1="12" y1="3" x2="12" y2="15"></line>
           </svg>
-          Load JSON
+          Import Data
         </button>
-        <button id="save-json-btn" class="btn" type="button" title="Save calendar data to a JSON file">
+        <button id="save-json-btn" class="btn" type="button" title="Export calendar data to a JSON file">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
-          Save JSON
+          Export Data
         </button>
-        <div class="save-html-group" id="save-html-group">
-          <label class="readonly-option" title="Exclude all editing controls from the saved HTML file">
-            <input id="save-readonly-checkbox" type="checkbox" />
-            Read-only
-          </label>
-          <button id="save-html-btn" class="btn btn-primary" type="button" title="Download a standalone HTML file with your current calendar data">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-              <polyline points="17 21 17 13 7 13 7 21"></polyline>
-              <polyline points="7 3 7 8 15 8"></polyline>
-            </svg>
-            Save
-          </button>
-        </div>
+        <button id="save-html-btn" class="btn btn-primary" type="button" title="Download a standalone HTML file with your current calendar data (saves as read-only when locked)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+          Save
+        </button>
       </div>
     </header>
 
@@ -1687,6 +1687,38 @@
       /* ======================================================================
          Embedded / Default Sample Data
          ====================================================================== */
+      function getBuiltInSampleState() {
+        return {
+          version: 1,
+          title: "Annual Calendar",
+          showToday: true,
+          locked: false,
+          categories: [
+            { id: "cat-product", name: "Product", color: "#25637A" },
+            { id: "cat-engineering", name: "Engineering", color: "#3B7A57" },
+            { id: "cat-marketing", name: "Marketing", color: "#C85A32" },
+            { id: "cat-operations", name: "Operations", color: "#B8860B" },
+            { id: "cat-company", name: "Company", color: "#6D4C7D" }
+          ],
+          items: [
+            { id: "ev-1", type: "event", title: "Core Platform v2 Build", categoryId: "cat-engineering", startWeek: 0, endWeek: 11, notes: "Architecture upgrade, API migration, and performance benchmarks." },
+            { id: "ev-2", type: "event", title: "Customer Discovery", categoryId: "cat-product", startWeek: 2, endWeek: 8, notes: "Interviews across enterprise and mid-market cohorts." },
+            { id: "ms-1", type: "milestone", title: "Annual Kickoff", categoryId: "cat-company", startWeek: 1, endWeek: 1, notes: "Company-wide alignment and annual OKRs." },
+            { id: "ms-2", type: "milestone", title: "v2 Beta Freeze", categoryId: "cat-engineering", startWeek: 11, endWeek: 11, notes: "Feature freeze before external beta rollout." },
+            { id: "ev-3", type: "event", title: "Spring Launch Campaign", categoryId: "cat-marketing", startWeek: 12, endWeek: 18, notes: "Press briefing, launch webinar, and partner spotlight." },
+            { id: "ev-4", type: "event", title: "Security & SOC2 Audit", categoryId: "cat-operations", startWeek: 14, endWeek: 22, notes: "External auditor review and compliance sign-off." },
+            { id: "ms-3", type: "milestone", title: "Public Launch Day", categoryId: "cat-product", startWeek: 15, endWeek: 15, notes: "General availability release." },
+            { id: "ev-5", type: "event", title: "Mobile Companion App", categoryId: "cat-product", startWeek: 20, endWeek: 31, notes: "iOS and Android companion design and engineering sprint." },
+            { id: "ms-4", type: "milestone", title: "Mid-Year Board Review", categoryId: "cat-company", startWeek: 25, endWeek: 25, notes: "H1 metrics review and H2 budget confirmation." },
+            { id: "ev-6", type: "event", title: "Autumn Conference Tour", categoryId: "cat-marketing", startWeek: 32, endWeek: 39, notes: "Keynotes and booths across 3 regional industry events." },
+            { id: "ev-7", type: "event", title: "Infrastructure Scaling", categoryId: "cat-engineering", startWeek: 34, endWeek: 42, notes: "Multi-region failover and load testing for peak season." },
+            { id: "ms-5", type: "milestone", title: "Annual User Summit", categoryId: "cat-marketing", startWeek: 37, endWeek: 37, notes: "Flagship customer summit and roadmap keynote." },
+            { id: "ev-8", type: "event", title: "Year-End Planning & Rollover", categoryId: "cat-operations", startWeek: 44, endWeek: 2, notes: "Annual closeout, budgeting, and next-year transition." },
+            { id: "ms-6", type: "milestone", title: "Year-End All Hands", categoryId: "cat-company", startWeek: 46, endWeek: 46, notes: "Celebration of milestones and Q4 wrap-up." }
+          ]
+        };
+      }
+
       function createDefaultState() {
         if (embeddedDataEl && embeddedDataEl.textContent.trim()) {
           try {
@@ -1695,14 +1727,7 @@
             console.warn("Could not parse embedded calendar data:", err);
           }
         }
-        return {
-          version: 1,
-          title: "Annual Calendar",
-          showToday: true,
-          locked: false,
-          categories: [{ id: "cat-general", name: "General", color: "#25637A" }],
-          items: []
-        };
+        return getBuiltInSampleState();
       }
 
       /* ======================================================================
@@ -1743,10 +1768,10 @@
         toggleLockLabel: document.getElementById("toggle-lock-label"),
         clearCalendarBtn: document.getElementById("clear-calendar-btn"),
         clearCalendarLabel: document.getElementById("clear-calendar-label"),
+        sampleDataBtn: document.getElementById("sample-data-btn"),
         loadJsonBtn: document.getElementById("load-json-btn"),
         saveJsonBtn: document.getElementById("save-json-btn"),
         saveHtmlBtn: document.getElementById("save-html-btn"),
-        saveReadonlyCheckbox: document.getElementById("save-readonly-checkbox"),
         jsonFileInput: document.getElementById("json-file-input"),
 
         svg: document.getElementById("calendar-svg"),
@@ -2039,13 +2064,13 @@
       }
 
       function exportToHtmlFile() {
-        const readOnly = Boolean(els.saveReadonlyCheckbox && els.saveReadonlyCheckbox.checked);
+        const readOnly = Boolean(state.locked);
         const snapshotId = "snap-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
         const payload = {
           version: 1,
           title: state.title,
           showToday: state.showToday,
-          locked: readOnly ? true : Boolean(state.locked),
+          locked: readOnly,
           categories: state.categories,
           items: state.items
         };
@@ -2126,9 +2151,10 @@
             "aside.sidebar",
             "#toggle-lock-btn",
             "#clear-calendar-btn",
+            "#sample-data-btn",
             "#load-json-btn",
             "#save-json-btn",
-            "#save-html-group",
+            "#save-html-btn",
             "#json-file-input",
             "#inline-rename-popover",
             "#drag-readout",
@@ -2148,10 +2174,6 @@
             pill.textContent = (state.title || "Annual Calendar").trim();
             metaWrap.appendChild(pill);
           }
-        } else {
-          // Ensure checkbox in editable saved file resets to unchecked
-          const roCb = clone.querySelector("#save-readonly-checkbox");
-          if (roCb) roCb.removeAttribute("checked");
         }
 
         const htmlString = "<!DOCTYPE html>\n" + clone.outerHTML;
@@ -3831,9 +3853,15 @@
 
         if (els.calendarTitleInput) els.calendarTitleInput.disabled = locked;
         if (els.clearCalendarBtn) els.clearCalendarBtn.disabled = locked;
+        if (els.sampleDataBtn) els.sampleDataBtn.disabled = locked;
         if (els.loadJsonBtn) els.loadJsonBtn.disabled = locked;
         if (els.newEventBtn) els.newEventBtn.disabled = locked;
         if (els.newCategoryBtn) els.newCategoryBtn.disabled = locked;
+        if (els.saveHtmlBtn) {
+          els.saveHtmlBtn.title = locked
+            ? "Download a read-only standalone HTML file (calendar is locked)"
+            : "Download a standalone HTML file with your current calendar data";
+        }
 
         if (locked) {
           resetClearConfirm();
@@ -3880,6 +3908,29 @@
         saveStateToStorage();
         renderAll();
         showToast("Cleared calendar");
+      }
+
+      function handleLoadSampleData() {
+        if (isEditBlocked()) return;
+        resetClearConfirm();
+        closeInlineRename();
+        ui.filterCategoryId = null;
+        ui.selectedItemId = null;
+        ui.hoveredItemId = null;
+        ui.editingItemId = null;
+        ui.editingCategoryId = null;
+        ui.eventFormOpen = false;
+        ui.categoryFormOpen = false;
+        ui.pendingDeleteCategoryId = null;
+        if (els.eventForm) els.eventForm.classList.add("hidden");
+        if (els.categoryForm) els.categoryForm.classList.add("hidden");
+
+        const sample = getBuiltInSampleState();
+        sample.showToday = state.showToday;
+        state = sample;
+        saveStateToStorage();
+        renderAll();
+        showToast("Loaded sample data");
       }
 
       function renderAll() {
@@ -4265,7 +4316,12 @@
           els.clearCalendarBtn.addEventListener("click", handleClearCalendarClick);
         }
 
-        // Save standalone HTML (editable or read-only)
+        // Populate built-in sample data
+        if (els.sampleDataBtn) {
+          els.sampleDataBtn.addEventListener("click", handleLoadSampleData);
+        }
+
+        // Save standalone HTML (read-only when locked)
         if (els.saveHtmlBtn) {
           els.saveHtmlBtn.addEventListener("click", exportToHtmlFile);
         }
